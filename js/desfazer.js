@@ -1,0 +1,102 @@
+/* =====================================================================
+   DESFAZER MOVIMENTAÇÕES (só admin)
+   No histórico do popup da unidade/área, o admin escolhe uma movimentação
+   e o app desfaz ela e todas as que vieram depois (de trás para frente),
+   calculando como cada campo estava antes de cada uma. A etapa volta
+   sozinha. No banco, a função admin_desfazer_tarefas (SQL 18) apaga as
+   tarefas, acerta os campos e guarda tudo em tarefas_desfeitas.
+   ===================================================================== */
+const DESF_CAMPOS_UND = ["sub_etapa", "rep_teste_esgoto", "rep_teste_aguafria", "rep_teste_dreno", "rep_teste_eletrico", "rep_teste_gas", "rep_vistoria_at", "rep_vistoria_previa", "agendamento", "rep_vistoria_cliente"];
+const DESF_CAMPOS_AC = ["sub_etapa", "rep_vistoria_qualidade", "rep_vistoria_arq", "agendamento", "rep_vistoria_sindico"];
+function nomeCampoDesf(ctx, k){
+  if(k === "sub_etapa") return "Etapa";
+  const te = TESTES.find(t => t.col === k); if(te) return te.nome;
+  return { rep_vistoria_at:"Vistoria Qualidade", rep_vistoria_previa:"Vistoria Prévia", rep_vistoria_cliente:"Vistoria Cliente", rep_vistoria_qualidade:"Vistoria Qualidade",
+    rep_vistoria_arq:"Vistoria Arquitetura", rep_vistoria_sindico:"Vistoria Síndico", agendamento:ctx === "ac" ? "Agendamento Síndico" : "Agendamento Cliente" }[k] || k;
+}
+const valorCampoDesf = (ctx, k, v) => k === "sub_etapa" ? ((ctx === "ac" ? ETAPA_AC : ETAPA)[v] || {}).n || v : (v || "(vazio)");
+const ordemTarefa = (a, b) => String(a.data).localeCompare(String(b.data)) || a.id - b.id;
+
+// como o registro estava ANTES da tarefa t (s = como está depois dela)
+function antesDaTarefa(ctx, reg, s, t, T){
+  const c = t.coluna || "", a = t.acao, b = { ...s };
+  if(t.etapa_antiga != null) b.sub_etapa = t.etapa_antiga;
+  const n = col => repN(s[col]) || t.repeticao || 1, pend = col => `Pendente ${n(col)}°`, repAnt = col => `Reprovado ${Math.max(1, n(col) - 1)}°`;
+  const ultAg = () => { const ag = T.filter(x => x.coluna === "agendamento" && x.acao === "agendar" && ordemTarefa(x, t) < 0).at(-1); return ag ? ag.agendamento || "" : ""; };
+  if(ctx === "ac"){
+    const sind = "rep_vistoria_sindico", m = repN(s[sind]) || 1;
+    if(c === ""){ if(a === "liberar") b.rep_vistoria_qualidade = ""; else if(a === "cancelar") b.rep_vistoria_qualidade = "Pendente 1°"; }
+    else if(c === "rep_vistoria_qualidade"){ if(a === "aprovar"){ b[c] = pend(c); if(!areaDeBloco(reg)) b.rep_vistoria_arq = ""; } else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir") b[c] = repAnt(c); }
+    else if(c === "rep_vistoria_arq"){ if(a === "aprovar"){ b[c] = pend(c); b.agendamento = ""; } else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir") b[c] = repAnt(c); }
+    else if(c === "agendamento"){ if(a === "agendar"){ b.agendamento = "Pendente"; b[sind] = m > 1 ? `Pendente ${m}°` : ""; } else if(a === "cancelar"){ b.agendamento = ultAg(); b[sind] = `Pendente ${m}°`; } }
+    else if(c === sind){ if(a === "aprovar"){ b[c] = pend(c); b.agendamento = ultAg(); } else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir"){ b[c] = repAnt(c); b.agendamento = ultAg(); } }
+    return b;
+  }
+  const cli = "rep_vistoria_cliente", cfg = (obraById(reg.id_obra) || {}).config || {};
+  if(c.startsWith("rep_teste_")){
+    if(a === "liberar") b[c] = ""; else if(a === "cancelar") b[c] = "Pendente 1°";
+    else if(a === "aprovar" || a === "reprovar") b[c] = pend(c); else if(a === "corrigir") b[c] = repAnt(c);
+  } else if(c === ""){
+    if(a === "finalizar"){ b.rep_vistoria_at = ""; if(t.etapa_nova === 5) b.agendamento = ""; }
+    else if(a === "cancelar") b.rep_vistoria_at = "Pendente 1°";
+  } else if(c === "rep_vistoria_at"){
+    if(a === "aprovar"){ b[c] = pend(c); if(cfg.previa) b.rep_vistoria_previa = ""; else b.agendamento = ""; }
+    else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir"){ b[c] = repAnt(c); b.agendamento = ""; }
+  } else if(c === "rep_vistoria_previa"){
+    if(a === "aprovar"){ b[c] = pend(c); b.agendamento = ""; } else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir"){ b[c] = repAnt(c); b.agendamento = ""; }
+  } else if(c === "agendamento"){
+    const m = repN(s[cli]) || 1;
+    if(a === "agendar"){ b.agendamento = "Pendente"; b[cli] = m > 1 ? `Pendente ${m}°` : ""; }
+    else if(a === "cancelar"){ b.agendamento = ultAg(); b[cli] = `Pendente ${m}°`; }
+  } else if(c === cli){
+    if(a === "aprovar"){ b[c] = pend(c); b.agendamento = ultAg(); } else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir"){ b[c] = repAnt(c); b.agendamento = ultAg(); }
+  }
+  return b;
+}
+// plano: a partir da tarefa escolhida, desfaz ela e as seguintes
+function planoDesfazer(ctx, id, tid){
+  const reg = ctx === "ac" ? DB.areas.find(a => a.id === id) : DB.unidades.find(u => u.id === id); if(!reg) return null;
+  const T = tarefasDe(ctx, id).filter(t => t.acao !== "financeiro").sort(ordemTarefa), i = T.findIndex(t => t.id === tid); if(i < 0) return null;
+  const rem = T.slice(i), campos = ctx === "ac" ? DESF_CAMPOS_AC : DESF_CAMPOS_UND;
+  const atual = Object.fromEntries(campos.map(k => [k, reg[k] ?? ""]));
+  let s = { ...atual }; [...rem].reverse().forEach(t => { s = antesDaTarefa(ctx, reg, s, t, T); });
+  const mud = campos.filter(k => String(s[k] ?? "") !== String(atual[k] ?? ""));
+  return { reg, rem, atual, novo:s, mud, antes:Object.fromEntries(mud.map(k => [k, atual[k]])), depois:Object.fromEntries(mud.map(k => [k, s[k]])) };
+}
+function popupDesfazer(){
+  const D = S.desf, P = planoDesfazer(D.ctx, D.id, D.tid); if(!P) return "";
+  const nome = D.ctx === "ac" ? P.reg.descricao : `${nivel1Nome(P.reg)} · ${P.reg.unidade}`;
+  const secao = t => t.coluna ? nomeCampoDesf(D.ctx, t.coluna) : D.ctx === "ac" ? "Liberação Local" : "Finalizando Unidade";
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="Desfazer movimentações"><div class="scrim" data-act="desffechar"></div><div class="box sm2">
+    <div class="mhead"><div class="t"><b class="conf-t">Desfazer movimentações</b><div class="small muted">${esc(nome)} · ID ${P.reg.id}</div></div><button class="iconbtn" data-act="desffechar" aria-label="Fechar">${IC.close}</button></div>
+    <div class="mbody">
+      <div class="field"><label>Vão ser apagadas (${P.rem.length})</label><ul class="desf-lista">${P.rem.map(t => `<li><b class="tnum">${fmtDT(new Date(t.data))}</b> · ${esc(secao(t))} · <span class="act ${ACAO_CLS[t.acao] || ""}">${esc(t.acao)}</span> · ${esc(nomeUsuario(t.autor))}${t.repeticao ? ` <span class="muted small">(${t.repeticao}ª)</span>` : ""}</li>`).join("")}</ul>
+      ${P.rem.length > 1 ? `<span class="small muted">Para desfazer uma movimentação, as que vieram depois dela também são desfeitas.</span>` : ""}</div>
+      <div class="field"><label>Como fica</label>${P.mud.length ? `<table class="list desf-tab"><tbody>${P.mud.map(k => `<tr><td>${esc(nomeCampoDesf(D.ctx, k))}</td><td class="muted">${esc(valorCampoDesf(D.ctx, k, P.atual[k]))}</td><td>→</td><td><b>${esc(valorCampoDesf(D.ctx, k, P.novo[k]))}</b></td></tr>`).join("")}</tbody></table>` : `<span class="small muted">Nenhum campo muda; só o histórico.</span>`}</div>
+      <div class="aviso-box">As tarefas somem do histórico. Uma cópia fica guardada no Supabase (tabela tarefas_desfeitas), mas não dá para desfazer pelo app.</div></div>
+    <div class="mfoot"><button class="btn ghost" data-act="desffechar">Cancelar</button><button class="btn bad" data-act="desfok">Desfazer ${P.rem.length} movimentaç${P.rem.length > 1 ? "ões" : "ão"}</button></div></div></div>`;
+}
+async function executarDesfazer(){
+  const D = S.desf, P = planoDesfazer(D.ctx, D.id, D.tid); if(!P) return;
+  if(API.ocupado || (API.fila && API.fila.length)){ toast("Aviso", "Espere terminar de salvar", "Tente de novo em alguns segundos."); return; }
+  const ids = P.rem.map(t => t.id);
+  S.carregando = "Desfazendo..."; render();
+  try{
+    if(!MODO_DEMO){ const { error } = await sb.rpc("admin_desfazer_tarefas", { p_tipo:D.ctx === "ac" ? "area" : "unidade", p_id:P.reg.id, p_tarefas:ids, p_antes:P.antes, p_depois:P.depois }); if(error) throw error; }
+    Object.assign(P.reg, P.depois);
+    const set = new Set(ids);
+    if(D.ctx === "ac") DB.tarefas_ac = DB.tarefas_ac.filter(t => !set.has(t.id));
+    else { DB.tarefas = DB.tarefas.filter(t => !set.has(t.id)); DB.laudos = (DB.laudos || []).filter(l => !set.has(l.id_tarefa)); }
+    if(MODO_DEMO) salvarLocal();
+    S.desf = null; toast("Sucesso", `${ids.length} movimentaç${ids.length > 1 ? "ões desfeitas" : "ão desfeita"}`, P.mud.includes("sub_etapa") ? `Voltou para ${valorCampoDesf(D.ctx, "sub_etapa", P.novo.sub_etapa)}` : "");
+  }catch(e){ toast("Erro", "Não foi possível desfazer", /admin_desfazer/.test(String(e && e.message)) ? "Rode o 18_atualizacao_2.1.30.sql no Supabase." : msgErro(e)); if(/conflito/.test(String(e && e.message))){ S.desf = null; try{ await API.carregar(); }catch(_){} } }
+  S.carregando = "";
+}
+// botão no histórico (só para admin de verdade, não na simulação de outro usuário)
+const btnDesfazer = (ctx, m, id) => m.tid != null && souAdminReal() && S.user === REAL_USER ? `<button class="mv-del" data-act="desfazer" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Desfazer a partir daqui (tarefa ${m.tid})" aria-label="Desfazer esta movimentação">${IC.undo}</button>` : "";
+Object.assign(ACOES_EXTRA, {
+  desfazer(el, id, e){ if(e) e.stopPropagation(); S.desf = { ctx:el.dataset.ctx, id, tid:+el.dataset.tid }; },
+  desffechar(){ S.desf = null; },
+  desfok(){ return executarDesfazer(); }
+});
+document.addEventListener("keydown", e => { if(e.key !== "Escape" || !S.desf) return; e.stopImmediatePropagation(); S.desf = null; render(); }, true);

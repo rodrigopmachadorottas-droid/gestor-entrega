@@ -1292,3 +1292,12 @@ table.grid td.c-st.na{background:var(--input);color:var(--fg-3,#aaa);font-weight
 .usr-fns{display:block;color:var(--primary-d);font-weight:600;margin-top:2px}
 :root[data-theme="dark"] .usr-fns{color:var(--primary-l)}
 .usr-filtro{margin:0 0 9px}
+/* v2.1.30: desfazer movimentações (admin) */
+.mv-del{display:inline-flex;align-items:center;justify-content:center;width:19.8px;height:19.8px;margin-left:5.4px;vertical-align:-4.5px;border:0;border-radius:4.5px;background:none;color:var(--fg-3,#999);cursor:pointer;opacity:0;transition:opacity .12s}
+.mv-del svg{width:12.6px;height:12.6px}
+.moves li:hover .mv-del,.mv-del:focus-visible{opacity:1}
+.mv-del:hover{background:var(--bad-s);color:var(--bad-t)}
+@media (hover:none){ .mv-del{opacity:.6} }
+.desf-lista{margin:0;padding-left:16.2px;display:flex;flex-direction:column;gap:4.5px;font-size:.88rem}
+.desf-tab td{padding:4.5px 7.2px;white-space:nowrap}
+.tem-id{cursor:help;text-decoration:underline dotted;text-underline-offset:2.7px}

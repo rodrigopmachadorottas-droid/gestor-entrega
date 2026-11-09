@@ -22,6 +22,7 @@ O passo a passo completo para colocar no ar está no documento
 | `js/financeiro.js` | tela Análise Financeira e importação da planilha |
 | `js/frases.js` | tela Definir frases (admin) |
 | `js/gestao.js` | minhas pendências, ações em lote, exportar/backup e tela Obras (admin) |
+| `js/desfazer.js` | admin desfaz movimentações de uma unidade/área (volta a etapa sozinho) |
 | `js/areas.js` | áreas comuns por tipo (geral, hall, cobertura, entorno), nomes automáticos e o lugar delas nos indicadores |
 | `js/fluxo.js` | fluxograma das unidades e das áreas comuns; liberar áreas em lote |
 | `js/manutencao.js` | modo manutenção (aviso com contagem para quem não é admin) |
@@ -44,6 +45,7 @@ O passo a passo completo para colocar no ar está no documento
 | `supabase/15_correcao_teste_gas.sql` | correção dos dados do Teste Gás (bug do Power Apps que apagava o teste aprovado) — rodar 1x |
 | `supabase/16_gas_porto_aurora.sql` | Teste Gás do Porto Aurora: "Aprovado 1°" nas unidades antigas sem tarefa de gás — rodar 1x depois da 15 |
 | `supabase/17_atualizacao_2.1.27.sql` | tipo das áreas comuns (hall, cobertura, entorno) e converte os halls de Unidades — rodar 1x depois da 16 |
+| `supabase/18_atualizacao_2.1.30.sql` | admin desfaz movimentações (função admin_desfazer_tarefas e tabela tarefas_desfeitas) — rodar 1x depois da 17 |
 | `supabase/11_atualizacao_2.1.14.sql` | campos configuráveis também nas áreas comuns — rodar 1x depois da 10 |
 | `supabase/10_atualizacao_2.1.10.sql` | líder do RC grava a análise financeira — rodar 1x depois da 09 |
 | `supabase/09_atualizacao_2.1.8.sql` | apelidos por pessoa e motivo Inadimplente — rodar 1x depois da 08 |
@@ -77,4 +79,4 @@ Os arquivos `02_dados_*.sql` e os CSV têm dados pessoais de clientes: **não su
 
 ## Publicar uma nova versão
 
-Altere os arquivos, troque `?v=2.1.29` no `index.html` pela nova versão (força o navegador a baixar de novo) e faça commit/push: a Vercel publica sozinha.
+Altere os arquivos, troque `?v=2.1.30` no `index.html` pela nova versão (força o navegador a baixar de novo) e faça commit/push: a Vercel publica sozinha.
