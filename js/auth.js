@@ -63,11 +63,13 @@ function traduzAuth(e){
 
 async function posLogin(){
   S.auth={tela:"carregando",passo:{t:"Validando login",s:"Conferindo a sessão no Supabase"}}; render();
-  const { data:{ user } } = await sb.auth.getUser();
-  if(!user){ S.auth={tela:"entrar"}; render(); return; }
+  let user=null;
+  try{ const r=await sb.auth.getUser(); if(r.error&&ehErroRede(r.error)) return entrarOffline(); user=r.data&&r.data.user; }
+  catch(e){ if(ehErroRede(e)) return entrarOffline(); throw e; }
+  if(!user){ if(!navigator.onLine) return entrarOffline(); S.auth={tela:"entrar"}; render(); return; }
   passo("Validando login",`Buscando o perfil de ${String(user.email||"").split("@")[0]}`);
   let p=null;
-  for(let i=0;i<4&&!p;i++){ const { data } = await sb.from("perfis").select("*").eq("id",user.id).maybeSingle(); p=data; if(!p) await esperar(700); }
+  for(let i=0;i<4&&!p;i++){ const { data, error } = await sb.from("perfis").select("*").eq("id",user.id).maybeSingle(); if(error&&ehErroRede(error)) return entrarOffline(); p=data; if(!p) await esperar(700); }
   if(!p){ S.auth={tela:"erro",erro:"Não encontramos o seu perfil. Fale com o administrador (o script 01_estrutura.sql foi rodado?)."}; render(); return; }
   S.perfil=p;
   if(p.status==="pendente"){ S.auth={tela:"pendente"}; render(); return; }
@@ -75,8 +77,10 @@ async function posLogin(){
   if(p.trocar_senha){ S.auth={tela:"trocarsenha"}; render(); return; }
   REAL_USER=p.login; S.user=p.login;
   aplicarPrefs(p.prefs);
+  await offCarregarFila();
   try{ await API.carregar(true); }
-  catch(e){ S.auth={tela:"erro",erro:"Não foi possível carregar os dados: "+msgErro(e)}; render(); return; }
+  catch(e){ if(ehErroRede(e)) return entrarOffline(); S.auth={tela:"erro",erro:"Não foi possível carregar os dados: "+msgErro(e)}; render(); return; }
+  if(offPend().length) setTimeout(()=>offEnviar(),1500);
   S.auth={tela:null}; S.screen="home"; S.obraId=null; resetFiltros(); render();
   if((p.funcoes||[]).includes("admin")){ API.carregarUsuarios().then(()=>{ render(); const n=API.usrPendentes(); if(n) toast("Info",`${n} pedido(s) aguardando você`,"Abra Usuários para aprovar."); }).catch(()=>{}); }
 }

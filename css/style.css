@@ -1430,3 +1430,13 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .fcols-btn{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px 30px;text-align:left}
 .fcols-btn svg{width:14px;height:14px}
 .fck-row .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+/* v2.1.40: fila do aparelho (sem internet) */
+.off-aviso{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;border:0;border-radius:99px;padding:8px 16px;font:inherit;font-size:.9rem;font-weight:700;color:#fff;background:#2E7EDF;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 32px)}
+.off-aviso.off{background:#5F5E5D}
+.off-aviso.prob{background:#C62828}
+.off-aviso .off-dot{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.85;flex:none}
+.off-aviso .spin{border-color:rgba(255,255,255,.4);border-top-color:#fff}
+.off-aviso span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.off-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.off-lista li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;background:var(--surface-2);border-left:4px solid #2E7EDF}
+.off-lista li.conflito,.off-lista li.erro{border-left-color:#C62828}

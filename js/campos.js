@@ -50,7 +50,7 @@ function grupoAcoes(){
   G.push({ k:"rep_vistoria_at", nome:"Vistoria Qualidade", acoes:[["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
   G.push({ k:"rep_vistoria_previa", nome:"Vistoria Prévia", acoes:[["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
   G.push({ k:"agendamento", nome:"Agendamento com Cliente", acoes:[["agendar","Agendar vistoria"],["cancelar","Cancelar agendamento"],["ausente","Cliente ausente"]] });
-  G.push({ k:"rep_vistoria_cliente", nome:"Vistoria do Cliente", acoes:[["iniciar","Iniciar vistoria (obras em que o RC registra)"],["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
+  G.push({ k:"rep_vistoria_cliente", nome:"Vistoria do Cliente", acoes:[["iniciar","Iniciar vistoria (obras com vistoria em duas etapas)"],["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
   G.push({ k:"entrega", nome:"Entrega das Chaves", acoes:[["entregar","Entregar chaves"]] });
   return G.map(grupoVist);
 }

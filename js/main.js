@@ -10,7 +10,9 @@ async function iniciar(){
     return;
   }
   if(!window.supabase){ document.getElementById("app").innerHTML='<p style="padding:24px">Não foi possível carregar a biblioteca do Supabase (js/vendor/supabase.js).</p>'; return; }
-  sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  // internet fraca: pedido que não responde em 90 s é tratado como "sem internet" (a ação fica na fila do aparelho)
+  const fetchComTempo=(url,opts={})=>{ const c=new AbortController(), tm=setTimeout(()=>c.abort(),90000); if(opts.signal) opts.signal.addEventListener("abort",()=>c.abort()); return fetch(url,{...opts,signal:c.signal}).finally(()=>clearTimeout(tm)); };
+  sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:fetchComTempo}});
   S.auth={tela:"carregando",passo:{t:"Conectando",s:"Abrindo conexão segura com o servidor"}}; render();
   await lerManutencao();
   sb.auth.onAuthStateChange(ev=>{ if(ev==="SIGNED_OUT"&&!S.saindo){ S.auth={tela:"entrar",msg:"Sua sessão terminou. Entre de novo."}; render(); } });

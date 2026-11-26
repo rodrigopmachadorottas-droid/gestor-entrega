@@ -193,7 +193,9 @@ function secoesUnidade(u,user,fases){
     // obra com "RC registra a vistoria": precisa Iniciar (informar quem da obra faz) antes de concluir; o RC também conclui
     const quem=cfg.rcVistoria?["qualidade","obra","rc"]:["qualidade","obra"];
     if(cfg.rcVistoria&&has(v,"Pendente")&&agendado&&!ini&&can(user,...quem)) acts.push({a:"iniciar",l:"Iniciar vistoria",k:"info"});
-    if(has(v,"Pendente")&&agendado&&(!cfg.rcVistoria||ini)&&can(user,...quem)){ acts.push({a:"aprovar",l:"Aprovar",k:"ok"}); acts.push({a:"reprovar",l:"Reprovar",k:"bad"}); }
+    // duas etapas: só o responsável escolhido no Iniciar ou o RC (e o admin) registram o resultado
+    const podeConcluir=cfg.rcVistoria?!!ini&&(can(user,"admin","rc")||user.login===ini.responsavel):can(user,...quem);
+    if(has(v,"Pendente")&&agendado&&podeConcluir){ acts.push({a:"aprovar",l:"Aprovar",k:"ok"}); acts.push({a:"reprovar",l:"Reprovar",k:"bad"}); }
     if(has(v,"Reprovado")&&can(user,"obra")) acts.push({a:"corrigir",l:"Corrigir",k:"primary"});
     const mv=T.filter(t=>t.coluna==="rep_vistoria_cliente"||(t.coluna==="agendamento"&&t.acao==="agendar")).map(t=>t.coluna==="agendamento"?mov(t,"info",`agendou a ${t.repeticao}ª vistoria com o cliente para ${t.agendamento}.`)
       :t.acao==="iniciar"?mov(t,"info",`iniciou a ${t.repeticao?t.repeticao+"ª ":""}vistoria com o cliente e informou o responsável pela vistoria: ${nomeUsuario(t.responsavel||"")}.`):movVist(t));
@@ -217,7 +219,7 @@ function secoesUnidade(u,user,fases){
   }
   return S.map(s=>vistAplicar(s,"und"));
 }
-function mov(t,tipo,txt){ return {data:new Date(t.data),autor:t.autor,tipo,txt,obs:t.obs,anexos:t.anexos,checklist:t.checklist,campos:t.campos,assinatura:t.assinatura,temAss:t.tem_assinatura,tid:t.id}; }
+function mov(t,tipo,txt){ if(t._fila) txt+=" (guardado no aparelho, aguardando envio)"; return {data:new Date(t.data),autor:t.autor,tipo,txt,obs:t.obs,anexos:t.anexos,checklist:t.checklist,campos:t.campos,assinatura:t.assinatura,temAss:t.tem_assinatura,tid:t.id}; }
 function movTeste(t){
   const m={liberar:["info","liberou a unidade para teste."],aprovar:["ok",`aprovou a unidade no ${t.repeticao?t.repeticao+"° ":""}teste.`],reprovar:["bad",`reprovou a unidade no ${t.repeticao?t.repeticao+"° ":""}teste.`],cancelar:["neutral","cancelou a liberação."],corrigir:["primary",`corrigiu as pendências e liberou a unidade para fazer o ${t.repeticao?t.repeticao+"° ":"próximo "}teste.`]}[t.acao]||["neutral",t.acao];
   return mov(t,m[0],m[1]);

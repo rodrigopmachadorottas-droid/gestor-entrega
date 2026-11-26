@@ -61,21 +61,34 @@ function executarLote(){
 }
 
 /* ---------- 3) EXPORTAR / BACKUP ---------- */
-function abrirExport(){ S.exp = { obra:S.obraId || "", json:false }; S.adminPanel = false; }
+function abrirExport(){ S.exp = { obra:S.obraId || "", json:false, tipo:"planilha" }; S.adminPanel = false; }
 function popupExport(){
   const E = S.exp, obras = [...DB.obras].sort((a, b) => a.ordem - b.ordem);
   return `<div class="modal" role="dialog" aria-modal="true" aria-label="Exportar dados"><div class="scrim" data-act="expfechar"></div><div class="box sm2">
     <div class="mhead"><div class="t"><b class="conf-t">Exportar dados</b><div class="small muted">Planilha Excel com unidades, histórico, áreas comuns, clientes e laudos</div></div><button class="iconbtn" data-act="expfechar" aria-label="Fechar">${IC.close}</button></div>
     <div class="mbody"><div class="field"><label for="exp-obra">Obra</label><select class="inp" id="exp-obra" data-exp="obra"><option value="">Todas as obras</option>${obras.map(o => `<option value="${o.id}" ${+E.obra === o.id ? "selected" : ""}>${esc(o.nome)}</option>`).join("")}</select></div>
-      <label class="chk"><input type="checkbox" data-exp="json" ${E.json ? "checked" : ""}>Baixar também o backup completo (arquivo .json)</label>
-      <span class="small muted">A planilha é para consultar e guardar. O backup .json tem todos os dados como estão no app (sem as assinaturas e os arquivos anexados, que ficam no Supabase) e serve para reconstruir os dados se precisar.</span></div>
+      <div class="field"><label>O que baixar</label><div class="seg" role="radiogroup" style="align-self:flex-start"><button class="${E.tipo !== "zip" ? "on" : ""}" role="radio" aria-checked="${E.tipo !== "zip"}" data-act="exptipo" data-v="planilha">Planilha</button><button class="${E.tipo === "zip" ? "on" : ""}" role="radio" aria-checked="${E.tipo === "zip"}" data-act="exptipo" data-v="zip">Backup completo (.zip)</button></div></div>
+      ${E.tipo === "zip" ? `<span class="small muted">Um arquivo .zip com tudo: a planilha, o backup .json (com as assinaturas), as assinaturas em imagem e todas as fotos e anexos (checklists, correções, teste de gás, laudos), separados por bloco e unidade. Pode demorar alguns minutos e ficar grande: deixe a tela aberta até terminar.</span>`
+      : `<label class="chk"><input type="checkbox" data-exp="json" ${E.json ? "checked" : ""}>Baixar também o backup .json</label>
+      <span class="small muted">A planilha é para consultar e guardar. O backup .json tem todos os dados como estão no app (sem as assinaturas e as fotos; para guardar tudo use o Backup completo).</span>`}</div>
     <div class="mfoot"><button class="btn primary btn-ic" data-act="expgerar">${IC.download}Baixar</button></div></div></div>`;
 }
 async function gerarExport(){
-  const E = S.exp, oid = E.obra ? +E.obra : null, nObra = o => (obraById(o) || {}).nome || o;
-  const fo = r => oid == null || r.id_obra === oid, dt = s => s ? fmtDTL(new Date(s)) : "";
+  if(S.exp && S.exp.tipo === "zip") return gerarBackupZip(S.exp.obra ? +S.exp.obra : null);
+  const E = S.exp, oid = E.obra ? +E.obra : null;
   S.carregando = "Gerando a planilha..."; render();
   try{
+    const X = await montarExport(oid);
+    XLSX.writeFile(X.wb, X.nome + ".xlsx");
+    if(E.json){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(X.dados(false))], { type:"application/json" })); a.download = `backup ${X.nome}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+    S.exp = null; toast("Sucesso", "Dados exportados", X.nome);
+  }catch(e){ toast("Erro", "Não foi possível exportar", msgErro(e)); }
+  S.carregando = "";
+}
+async function montarExport(oid){
+  const nObra = o => (obraById(o) || {}).nome || o;
+  const fo = r => oid == null || r.id_obra === oid, dt = s => s ? fmtDTL(new Date(s)) : "";
+  {
     await carregarScript("js/vendor/xlsx.full.min.js");
     const um = new Map(DB.unidades.map(u => [u.id, u])), am = new Map(DB.areas.map(a => [a.id, a]));
     const unidades = DB.unidades.filter(fo).filter(u => !ehHall(u)).map(u => { const c = clienteById(u.id_cliente) || {}; 
@@ -93,14 +106,74 @@ async function gerarExport(){
     const wb = XLSX.utils.book_new(), add = (nome, L) => { const ws = XLSX.utils.json_to_sheet(L.length ? L : [{ "(vazio)":"" }]); XLSX.utils.book_append_sheet(wb, ws, nome); };
     add("Unidades", unidades); add("Histórico unidades", hist); add("Áreas comuns", areas); add("Histórico áreas", histAc); add("Clientes", clientes); add("Laudos", laudos);
     const dia = fmtData(new Date()).replace(/\//g, "-"), nome = oid ? `Gestor de Entrega - ${nObra(oid)} - ${dia}` : `Gestor de Entrega - todas as obras - ${dia}`;
-    XLSX.writeFile(wb, nome + ".xlsx");
-    if(E.json){ const dados = { gerado_em:new Date().toISOString(), por:REAL_USER, versao:VERSAO, obra:oid,
+    const sem = comAss => t => { if(comAss) return { ...t }; const { assinatura, ...r } = t; return r; };
+    const dados = comAss => ({ gerado_em:new Date().toISOString(), por:REAL_USER, versao:VERSAO, obra:oid,
         obras:DB.obras.filter(o => oid == null || o.id === oid), locais:DB.locais.filter(fo), unidades:DB.unidades.filter(fo), areas:DB.areas.filter(fo), clientes:DB.clientes.filter(c => oid == null || c.id_obra === oid || c.id_obra == null),
-        tarefas:DB.tarefas.filter(fo).map(({ assinatura, ...t }) => t), tarefas_ac:DB.tarefas_ac.filter(fo).map(({ assinatura, ...t }) => t), horarios:DB.horarios.filter(fo), horarios_excecoes:(DB.horarios_excecoes || []).filter(fo), laudos:(DB.laudos || []).filter(fo), config:DB.config || {} };
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(dados)], { type:"application/json" })); a.download = `backup ${nome}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
-    S.exp = null; toast("Sucesso", "Dados exportados", nome);
-  }catch(e){ toast("Erro", "Não foi possível exportar", msgErro(e)); }
-  S.carregando = "";
+        tarefas:DB.tarefas.filter(fo).map(sem(comAss)), tarefas_ac:DB.tarefas_ac.filter(fo).map(sem(comAss)), horarios:DB.horarios.filter(fo), horarios_excecoes:(DB.horarios_excecoes || []).filter(fo), laudos:(DB.laudos || []).filter(fo), config:DB.config || {} });
+    return { wb, nome, dados };
+  }
+}
+
+/* ---------- backup completo (.zip): planilha + json com assinaturas + assinaturas em imagem + todas as fotos e anexos ---------- */
+const limpaNome = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "sem nome";
+const dataArq = s => { const d = new Date(s); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}h${pad(d.getMinutes())}`; };
+async function gerarBackupZip(oid){
+  const passo = t => { S.carregando = t; const ov = document.querySelector(".loading"); if(ov) ov.lastChild.textContent = t; else render(); };
+  passo("Preparando o backup completo...");
+  const erros = [];
+  try{
+    await carregarScript("js/vendor/jszip.min.js");
+    if(!MODO_DEMO){ passo("Atualizando os dados..."); try{ await API.cadeia; await API.carregar(); }catch(_){ erros.push("Não consegui atualizar os dados antes do backup: foi usado o que estava na tela."); } }
+    const fo = r => oid == null || r.id_obra === oid, um = new Map(DB.unidades.map(u => [u.id, u])), am = new Map(DB.areas.map(a => [a.id, a]));
+    const TU = DB.tarefas.filter(fo), TA = DB.tarefas_ac.filter(fo);
+    // assinaturas (ficam fora da memória do app até alguém abrir)
+    if(!MODO_DEMO){
+      for(const [tab, L] of [["tarefas", TU], ["tarefas_ac", TA]]){ const falta = L.filter(t => t.tem_assinatura && !t.assinatura).map(t => t.id);
+        for(let i = 0; i < falta.length; i += 40){ passo(`Baixando as assinaturas (${Math.min(i + 40, falta.length)} de ${falta.length})...`);
+          const { data, error } = await sb.from(tab).select("id,assinatura").in("id", falta.slice(i, i + 40)); if(error){ erros.push("Assinaturas: " + msgErro(error)); break; }
+          (data || []).forEach(r => { const t = L.find(x => x.id === r.id); if(t) t.assinatura = r.assinatura; }); } }
+    }
+    const X = await montarExport(oid), zip = new JSZip(), raiz = zip.folder(limpaNome(X.nome));
+    raiz.file(X.nome + ".xlsx", XLSX.write(X.wb, { bookType:"xlsx", type:"array" }));
+    raiz.file(`backup ${X.nome}.json`, JSON.stringify(X.dados(true)));
+    // pasta de cada registro: Obra / Bloco / Unidade (ou Obra / Áreas comuns / Área)
+    const pastaU = (idObra, u) => `${limpaNome((obraById(idObra) || {}).nome)}/${u ? `${limpaNome(nivel1Nome(u))}/${limpaNome(u.unidade)}` : "sem unidade"}`;
+    const pastaA = (idObra, a) => `${limpaNome((obraById(idObra) || {}).nome)}/Areas comuns/${limpaNome(a ? a.descricao : "sem area")}`;
+    const arqs = [], usados = new Set();
+    const nomeUnico = n => { let k = n, i = 2; while(usados.has(k)){ k = n.replace(/(\.[^.]+)?$/, m => ` (${i})${m}`); i++; } usados.add(k); return k; };
+    const etapaNome = (t, ac) => ac ? ({ "":"Liberacao", rep_vistoria_qualidade:"Vistoria Qualidade", rep_vistoria_arq:"Vistoria Arquitetura", agendamento:"Agendamento", rep_vistoria_sindico:"Vistoria Sindico" }[t.coluna] || t.coluna) : (nomeCampoDesf("und", t.coluna) || "Finalizando");
+    const doRegistro = (t, pasta, ac) => {
+      const base = `${pasta}/${dataArq(t.data)} ${limpaNome(etapaNome(t, ac))} - ${t.acao}`;
+      if(t.assinatura && /^data:image/.test(t.assinatura)) raiz.file(nomeUnico(`assinaturas/${base} - assinatura.png`), t.assinatura.split(",")[1], { base64:true });
+      (t.checklist || []).forEach(x => (x.fotos || []).forEach((f, j) => { if(f.path || f.url) arqs.push({ f, nome:`fotos/${base} - ${limpaNome(x.item)}${x.r === "cor" ? " (correcao)" : ""}${j ? " " + (j + 1) : ""}.jpg` }); }));
+      (t.anexos || []).forEach(a => { if(a.path || a.url) arqs.push({ f:a, nome:`fotos/${base} - anexo ${limpaNome(a.nome)}` }); });
+    };
+    TU.forEach(t => doRegistro(t, pastaU(t.id_obra, um.get(t.id_unidade)), false));
+    TA.forEach(t => doRegistro(t, pastaA(t.id_obra, am.get(t.id_local)), true));
+    (DB.laudos || []).filter(fo).forEach(L => (L.anexos || []).forEach(a => { if(a.path) arqs.push({ f:a, nome:`laudos/${pastaU(L.id_obra, um.get(L.id_unidade))}/${limpaNome(L.engenheiro || "laudo")} - ${limpaNome(a.nome)}` }); }));
+    // baixa as fotos/anexos do Storage (links assinados em lotes)
+    const comPath = arqs.filter(a => a.f.path), url = {};
+    for(let i = 0; i < comPath.length; i += 100){ const L = [...new Set(comPath.slice(i, i + 100).map(a => a.f.path))];
+      if(MODO_DEMO) break;
+      const { data, error } = await sb.storage.from("anexos").createSignedUrls(L, 3600); if(error){ erros.push("Links das fotos: " + msgErro(error)); continue; }
+      (data || []).forEach(r => { if(r.signedUrl) url[r.path] = r.signedUrl; }); }
+    let ok = 0;
+    for(let i = 0; i < arqs.length; i += 6){
+      passo(`Baixando fotos e anexos (${Math.min(i + 6, arqs.length)} de ${arqs.length})...`);
+      await Promise.all(arqs.slice(i, i + 6).map(async a => { const src = a.f.path ? url[a.f.path] : a.f.url;
+        if(!src){ erros.push(`Sem link: ${a.nome}`); return; }
+        try{ const b = await (await fetch(src)).blob(); raiz.file(nomeUnico(a.nome), b); ok++; }catch(e){ erros.push(`Falhou: ${a.nome}`); } }));
+    }
+    raiz.file("LEIA-ME.txt", [`Backup completo do Gestor de Entrega`, `Gerado em ${fmtDTL(new Date())} por ${nomeUsuario(REAL_USER)} (${VERSAO})`, `Obra: ${oid ? (obraById(oid) || {}).nome : "todas"}`, "",
+      `- ${X.nome}.xlsx: planilha para consultar.`, `- backup ${X.nome}.json: todos os dados do app, com as assinaturas (serve para reconstruir os dados).`,
+      `- assinaturas/: assinatura de cada vistoria em imagem, por obra, bloco e unidade.`, `- fotos/: fotos dos checklists, das correções e anexos, por obra, bloco e unidade (${ok} de ${arqs.length} arquivos).`, `- laudos/: arquivos dos laudos recebidos.`,
+      "", erros.length ? `ATENÇÃO: ${erros.length} problema(s):\n` + erros.join("\n") : "Nenhum problema."].join("\n"));
+    passo("Compactando o arquivo .zip...");
+    const blob = await zip.generateAsync({ type:"blob", compression:"STORE" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Backup completo - ${X.nome}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    S.exp = null; toast(erros.length ? "Aviso" : "Sucesso", "Backup completo baixado", `${ok} foto(s)/anexo(s), ${(blob.size / 1048576).toFixed(1)} MB${erros.length ? ` · ${erros.length} problema(s): veja o LEIA-ME.txt` : ""}`);
+  }catch(e){ console.error(e); toast("Erro", "Não foi possível gerar o backup", msgErro(e)); }
+  S.carregando = ""; render();
 }
 
 /* ---------- 4) OBRAS (admin) ---------- */
@@ -134,6 +207,7 @@ Object.assign(ACOES_EXTRA, {
   exportar(){ if(!can(userByLogin(REAL_USER), "admin")) return; abrirExport(); },
   expfechar(){ S.exp = null; },
   expgerar(){ return gerarExport(); },
+  exptipo(el){ if(S.exp) S.exp.tipo = el.dataset.v; },
   obrasadm(){ if(!can(userByLogin(REAL_USER), "admin")) return; abrirObrasAdm(); },
   oadmvoltar(){ S.oadm = null; S.screen = S.obraId ? (S.voltarOadm || "unidades") : "home"; },
   oadmnova(){ S.oadm.nova = { nome:"", cidade:"", tipo:"predio" }; setTimeout(() => { const i = document.getElementById("oadm-nome"), f = document.activeElement; if(i && (!f || !/INPUT|TEXTAREA|SELECT/.test(f.tagName))) i.focus(); }, 30); },

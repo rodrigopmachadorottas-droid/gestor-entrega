@@ -28,7 +28,7 @@ const API = { fila: [], snap: {}, ids: {}, reservando: {}, cadeia: Promise.resol
 
 /* ---------- ganchos usados pelo resto do app ---------- */
 function aoAcao(a){ if(!MODO_DEMO) API.fila.push(a); }
-function saveDB(){ if(MODO_DEMO){ salvarLocal(); return; } API.commit(); }
+function saveDB(){ if(MODO_DEMO){ salvarLocal(); return; } API.commit(); offSalvarSnap(); }
 function nextId(t){
   if(MODO_DEMO) return nextIdLocal(t);
   if(t==="tarefas"||t==="tarefas_ac") return --API.tmp;          // o servidor dá o número definitivo
@@ -115,6 +115,7 @@ API.carregar = async function(comPassos){
     tarefas: tarefas.map(normTarefa), tarefas_ac: tarefas_ac.map(normTarefa), laudos, horarios_excecoes, config
   };
   API.tirarFoto();
+  offReaplicar(); offSalvarSnap(true); OFF.offline = false;
   API.carregadoEm = Date.now();
   ["clientes","locais","unidades","areas","horarios","horarios_excecoes"].forEach(t => API.reservar(t));
 };
@@ -146,7 +147,7 @@ function telaLivre(){ return !(S.conf || S.ag || S.loc.modal || S.hor || S.cli.e
 API.autoAtualizar = function(){
   if(MODO_DEMO || S.auth.tela || !DB) return;
   if(Date.now() - API.carregadoEm < 120000) return;
-  if(API.fila.length || API.ocupado || !telaLivre()) return;
+  if(API.fila.length || API.ocupado || !telaLivre() || offPend().length) return;
   API.recarregar(false, true);
 };
 
@@ -183,7 +184,11 @@ API.commit = function(){
 
 API._commit = async function(){
   // 1) ações do fluxo, na ordem em que foram feitas
-  while(API.fila.length){ await API.enviarAcao(API.fila[0]); API.fila.shift(); }
+  // toda ação vai primeiro para a fila do aparelho (com fotos e assinatura) e depois é enviada, na ordem.
+  // Se a internet cair no meio, nada se perde: fica guardado e é enviado quando voltar.
+  if(API.fila.length) await offGuardar(API.fila.splice(0));
+  if(offPend().length) await offEnviarAgora(false);
+  if(OFF.offline) return;   // cadastros e configurações só com internet
 
   // 2) inclusões (em lote; números que faltam são reservados de uma vez)
   for(const t of ORDEM_INS){
@@ -243,13 +248,14 @@ API.enviarAcao = async function(a){
       const path = `${reg.id_obra}/${reg.id}/${Date.now()}-${limpo}`;
       const { error } = await sb.storage.from("anexos").upload(path, x.file, { upsert: false, contentType: x.file.type || undefined });
       if(error) throw error;
+      x.path = path; delete x.file;   // se a ação falhar depois, não envia o arquivo de novo
       anexos.push({ nome: x.nome, tamanho: x.tam, path });
     }
   }
   const { data, error } = await sb.rpc("registrar_acao", {
     p_tipo: a.tipo, p_id: reg.id, p_acao: a.acao, p_coluna: a.col || "",
     p_antes: a.antes, p_depois: a.depois,
-    p_tarefa: { etapa_antiga: t.etapa_antiga, etapa_nova: t.etapa_nova, obs: t.obs || "", repeticao: t.repeticao,
+    p_tarefa: { data: a.dataReal || undefined, etapa_antiga: t.etapa_antiga, etapa_nova: t.etapa_nova, obs: t.obs || "", repeticao: t.repeticao,
                 agendamento: t.agendamento || "", responsavel: t.responsavel || (t.registrado_por ? t.autor : null), anexos, checklist: t.checklist || null, campos: t.campos || null, assinatura: t.assinatura || null, laudo: a.laudo || null }
   });
   if(error) throw error;
@@ -261,6 +267,7 @@ API.enviarAcao = async function(a){
 };
 
 API.falha = async function(e){
+  if(ehErroRede(e)){ OFF.offline = true; console.warn(e); toast("Aviso", "Sem internet", "Cadastros e configurações só são salvos com internet. As ações das etapas ficam guardadas no aparelho."); render(); return; }
   const conflito = /conflito/i.test(String(e && e.message));
   API.fila = [];
   if(conflito) toast("Aviso", "Alguém mexeu neste item antes de você", "Os dados foram atualizados. Confira e refaça a ação, se ainda fizer sentido.");

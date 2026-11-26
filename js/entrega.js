@@ -42,7 +42,7 @@ function vistoriasCliente(){
     const res = seg.find(z => z.coluna === "rep_vistoria_cliente" && (z.acao === "aprovar" || z.acao === "reprovar")), ini = seg.find(z => z.acao === "iniciar");
     const aus = fecha && fecha.acao === "ausente" && !res;
     const x = um.get(idU), c = clienteById(x.id_cliente), eng = ecEngenheiro(res, ini);
-    out.push({ d, iso:isoData(d), hora:t.agendamento.slice(11, 16), u:x, cliente:c ? tituloCase(c.nome) : "", n:t.repeticao || 1,
+    out.push({ tAg:t, tRes:res || null, tIni:ini || null, d, iso:isoData(d), hora:t.agendamento.slice(11, 16), u:x, cliente:c ? tituloCase(c.nome) : "", n:t.repeticao || 1,
       st:res ? (res.acao === "aprovar" ? "Aprovado" : "Reprovado") : aus ? "Ausente" : ini ? "Em andamento" : "Pendente",
       quem:res ? res.autor : ini ? (ini.responsavel || ini.autor) : "", reg:res && res.registrado_por || "", eng:!!(eng && eng.tem), engNome:eng && eng.nome || "",
       engInf:!!eng, obsAus:aus ? fecha.obs || "" : "" });
@@ -159,7 +159,7 @@ function indEntregaCliente(){
   return `<div class="ec">${ecCards(D)}
     ${D.dias.length > 1 ? `<section class="panel ec-graf"><div class="row"><h2 class="h3" style="margin:0">Vistorias por dia</h2><span class="small muted">${esc(ecPeriodoTxt(D))}</span><span class="spacer"></span>${ecLegenda(EC_ST.map(e => e.k).filter(k => D.c[k]))}</div><div class="ec-svgwrap">${ecGraficoSVG(D)}</div></section>` : ""}
     <div class="ec-2"><section class="panel"><h2 class="h3">Vistorias com engenheiro</h2><p class="small muted ec-nota">Só as vistorias feitas ou em andamento (o cliente compareceu).</p><div style="overflow-x:auto">${ecTabEng(D)}</div></section>
-      <section class="panel"><h2 class="h3">Por responsável</h2><p class="small muted ec-nota">Quem fez a vistoria (no RC registrando, o responsável escolhido).</p><div style="overflow-x:auto">${ecTabQuem(D)}</div></section></div>
+      <section class="panel"><h2 class="h3">Por responsável</h2><p class="small muted ec-nota">Quem fez a vistoria (na vistoria em duas etapas, o responsável escolhido).</p><div style="overflow-x:auto">${ecTabQuem(D)}</div></section></div>
     <section class="panel"><div class="row ec-mapa-h"><h2 class="h3" style="margin:0">Unidades</h2><span class="small muted">situação da vistoria agendada no período</span></div>${M.leg}${M.html}</section>
     <section class="panel"><div class="row ec-lista-h"><h2 class="h3" style="margin:0">Vistorias <span class="muted small">(${D.V.length})</span></h2><span class="spacer"></span><div class="hor-cfgs">${EC_FILTROS.map(([k, t]) => `<button class="chip ${fl === k ? "on" : ""}" data-act="ecfiltro" data-v="${k}">${t} <b class="tnum">${nF(k)}</b></button>`).join("")}</div></div>
       <div class="scrollbox" id="ec-lista" data-keep-scroll><table class="list ec-tab"><thead><tr><th>Horário</th><th>Unidade</th><th>Cliente</th><th class="n">Vistoria</th><th>Resultado</th><th>Responsável</th><th>Engenheiro</th></tr></thead><tbody>${lista || `<tr><td colspan="7" class="muted">Nenhuma vistoria com esse filtro.</td></tr>`}</tbody></table></div></section></div>`;
@@ -216,3 +216,87 @@ Object.assign(ACOES_EXTRA, {
   ecfiltro(el){ S.ind.ecFiltro = el.dataset.v; },
   ecresumo(el){ return gerarResumoEC(el.dataset.f); }
 });
+
+/* ---------- PDF das vistorias com o cliente: uma vistoria por página (registro com checklist, fotos e assinatura) ---------- */
+async function assinaturasDe(ts){
+  const falta = ts.filter(t => t && !t.assinatura && t.tem_assinatura && t.id > 0).map(t => t.id);
+  if(MODO_DEMO || !falta.length) return;
+  for(let i = 0; i < falta.length; i += 40){
+    const { data, error } = await sb.from("tarefas").select("id,assinatura").in("id", falta.slice(i, i + 40)); if(error) throw error;
+    (data || []).forEach(r => { const t = DB.tarefas.find(x => x.id === r.id); if(t) t.assinatura = r.assinatura; });
+  }
+}
+async function gerarPdfVistoriasCli(){
+  const D = ecDados(), L = D.V.filter(v => v.tRes);
+  if(!L.length){ toast("Aviso", "Nenhuma vistoria concluída no período", "Só entram as vistorias aprovadas ou reprovadas."); return; }
+  const obra = OBRA(); S.carregando = "Preparando o PDF das vistorias..."; render();
+  const passo = t => { S.carregando = t; const ov = document.querySelector(".loading"); if(ov) ov.lastChild.textContent = t; };
+  try{
+    await carregarScript("js/vendor/jspdf.umd.min.js");
+    passo("Buscando as assinaturas..."); await assinaturasDe(L.map(v => v.tRes));
+    const pdf = new window.jspdf.jsPDF({ orientation:"portrait", unit:"mm", format:"a4", compress:true });
+    const W = 210, M = 14, CW = W - 2 * M, BOT = 282; let y = M, atual = null;
+    const txt = (t, x, sz = 9, st = "normal", cor = [40, 40, 40], w = CW) => { pdf.setFont("helvetica", st); pdf.setFontSize(sz); pdf.setTextColor(...cor); const Ls = pdf.splitTextToSize(String(t || ""), w); pdf.text(Ls, x, y + sz * 0.35); return Ls.length * sz * 0.42; };
+    const logo = await cefImagem({ url:LOGOS.preta }), LH = 8, LW = logo ? LH * logo.w / logo.h : 0;
+    const cab = () => { if(logo) pdf.addImage(logo.d, "JPEG", M, y, LW, LH);
+      pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5); pdf.setTextColor(110, 110, 110);
+      pdf.text(`${obra.nome} · Vistoria com o cliente${atual ? " · " + nivel1Nome(atual.u) + " · " + atual.u.unidade : ""}`, M + LW + (logo ? 4 : 0), y + LH / 2, { baseline:"middle" });
+      pdf.setFont("helvetica", "normal"); pdf.text(`gerado em ${fmtDTL(new Date())}`, W - M, y + LH / 2, { align:"right", baseline:"middle" });
+      pdf.setDrawColor(255, 145, 20); pdf.setLineWidth(0.6); pdf.line(M, y + LH + 2.5, W - M, y + LH + 2.5); pdf.setLineWidth(0.2); y += LH + 7; };
+    const espaco = h => { if(y + h > BOT){ pdf.addPage(); y = M; cab(); } };
+    const fotos = async (F, x0) => { if(!F || !F.length) return; let x = x0; const H = 36;
+      for(const f of F){ const im = await cefImagem(f); if(!im) continue; const w = Math.min(52, H * im.w / im.h), h = w * im.h / im.w;
+        if(x + w > W - M){ x = x0; y += H + 3; } espaco(H + 3); pdf.addImage(im.d, "JPEG", x, y, w, h); x += w + 3; }
+      y += H + 4; };
+    const par = (rot, val, x, w) => { const y0 = y; txt(rot, x, 7.5, "normal", [120, 120, 120], w); y += 3.6; const h = txt(val || "-", x, 9.5, "bold", [35, 35, 35], w); y = y0; return 3.6 + h; };
+    for(let k = 0; k < L.length; k++){
+      const v = L[k], t = v.tRes, ok = t.acao === "aprovar", c = clienteById(v.u.id_cliente); atual = v;
+      passo(`Montando o PDF (vistoria ${k + 1} de ${L.length})...`);
+      if(k) pdf.addPage(); y = M; cab();
+      // unidade e cliente
+      y += txt(`${nivel1Nome(v.u)}${nivel2Nome(v.u) ? " · " + nivel2Nome(v.u) : ""} · ${v.u.unidade}`, M, 16, "bold"); y += 1.5;
+      y += txt(`Cliente: ${v.cliente || "-"}${c && c.telefone ? "   ·   " + fmtTel(c.telefone) : ""}${c && c.email ? "   ·   " + c.email : ""}`, M, 9.5, "normal", [70, 70, 70]); y += 4;
+      // resultado em destaque
+      const BH = 22; pdf.setFillColor(...(ok ? [46, 125, 50] : [198, 40, 40])); pdf.roundedRect(M, y, CW, BH, 2.5, 2.5, "F");
+      pdf.setTextColor(255, 255, 255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(22); pdf.text(ok ? "VISTORIA APROVADA" : "VISTORIA REPROVADA", M + 8, y + BH / 2, { baseline:"middle" });
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text(`${v.n}ª vistoria com o cliente`, W - M - 8, y + BH / 2 - 2.6, { align:"right", baseline:"middle" }); pdf.text(fmtDTL(new Date(t.data)), W - M - 8, y + BH / 2 + 2.6, { align:"right", baseline:"middle" });
+      y += BH + 6;
+      // dados
+      const col = CW / 3, h1 = Math.max(par("Agendada para", v.tAg.agendamento, M, col - 4), par("Realizada em", fmtDTL(new Date(t.data)), M + col, col - 4), par("Responsável pela vistoria", nomeUsuario(t.autor), M + 2 * col, col - 4)); y += h1 + 3;
+      const h2 = Math.max(par("Engenheiro / responsável técnico do cliente", v.eng ? `Sim${v.engNome ? " · " + v.engNome : ""}` : v.engInf ? "Não" : "Não informado", M, 2 * col - 4), par("Registrado no app por", t.registrado_por ? nomeUsuario(t.registrado_por) : nomeUsuario(t.autor), M + 2 * col, col - 4)); y += h2 + 4;
+      // respostas e observações
+      const resp = [...(v.tIni && v.tIni.campos || []), ...(t.campos || [])].filter(z => !/engenheiro|respons[aá]vel t[eé]cnico/i.test(z.r));
+      if(t.obs || resp.length){ espaco(10); pdf.setDrawColor(230); pdf.line(M, y, W - M, y); y += 3;
+        if(t.obs){ y += txt(`Observações: ${t.obs}`, M, 9, "normal", [50, 50, 50]) + 1.5; }
+        resp.forEach(z => { espaco(6); y += txt(`${z.r}: ${z.v}`, M, 9, "normal", [50, 50, 50]) + 1.5; }); y += 2; }
+      // checklist
+      const ck = Array.isArray(t.checklist) ? t.checklist : null;
+      if(ck){ espaco(12); y += txt(`Checklist (${ck.length} itens · ${ck.filter(ckProb).length} reprovado(s))`, M, 11, "bold") + 2;
+        pdf.setFillColor(242, 242, 242); pdf.rect(M, y, CW, 6, "F"); y += 1; txt("Item", M + 1.5, 8, "bold", [90, 90, 90]); txt("Categoria", M + 115, 8, "bold", [90, 90, 90], 30); txt("Resultado", M + 150, 8, "bold", [90, 90, 90], 30); y += 5.5;
+        for(const x of ck){ const pb = ckProb(x), cat = x.cat || (x.r === "acabamento" ? "acabamento" : "construtivo");
+          espaco(7); pdf.setDrawColor(235); pdf.line(M, y + 5, W - M, y + 5);
+          txt(x.item, M + 1.5, 9, pb ? "bold" : "normal", [40, 40, 40], 110); txt(CK_CAT_CURTO[cat] || "", M + 115, 8, "normal", [110, 110, 110], 30);
+          txt(pb ? "Reprovado" : x.h ? "Aprovado antes" : "Aprovado", M + 150, 9, "bold", pb ? [198, 40, 40] : [46, 125, 50], 32); y += 6.5;
+          if(pb && x.com){ espaco(6); y += txt(`Problema: ${x.com}`, M + 4, 8.5, "italic", [70, 70, 70], CW - 4) + 1.5; }
+          if(x.fotos && x.fotos.length) await fotos(x.fotos, M + 4);
+        }
+        y += 3; }
+      else { espaco(8); y += txt("Vistoria sem checklist registrado no app.", M, 9, "italic", [110, 110, 110]) + 4; }
+      // anexos
+      if(t.anexos && t.anexos.length){ const im = t.anexos.filter(a => /\.(jpe?g|png|webp)$/i.test(a.nome || ""));
+        if(im.length){ espaco(10); y += txt("Anexos", M, 11, "bold") + 2; await fotos(im, M); }
+        const outros = t.anexos.filter(a => !im.includes(a)); if(outros.length){ espaco(6); y += txt(`Outros anexos: ${outros.map(a => a.nome).join(", ")}`, M, 8.5, "normal", [90, 90, 90]) + 3; } }
+      // assinatura
+      espaco(52); y += 2; y += txt("Assinatura do cliente", M, 11, "bold") + 2;
+      pdf.setDrawColor(200); pdf.roundedRect(M, y, 110, 36, 2, 2, "S");
+      if(t.assinatura){ const im = await cefImagem({ url:t.assinatura }); if(im){ const k = Math.min(106 / im.w, 32 / im.h), w = im.w * k, h = im.h * k; pdf.addImage(im.d, "JPEG", M + 2 + (106 - w) / 2, y + 2 + (32 - h) / 2, w, h); } }
+      else { const y0 = y; y += 15; txt(t.tem_assinatura ? "Assinatura não carregada" : "Sem assinatura registrada no app", M + 4, 9, "italic", [140, 140, 140], 100); y = y0; }
+      y += 38; txt(v.cliente || "", M, 9, "bold", [60, 60, 60], 110); y += 4.5; txt(`Assinado no app em ${fmtDTL(new Date(t.data))}`, M, 8, "normal", [120, 120, 120], 110);
+    }
+    const n = pdf.getNumberOfPages(); for(let i = 1; i <= n; i++){ pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(140); pdf.text(`${i} / ${n}`, W - M, 292, { align:"right" }); }
+    pdf.save(`Vistorias com cliente - ${obra.nome} - ${(ecUmDia(D) ? fmtData(new Date(D.ini + "T00:00")) : fmtData(new Date())).replace(/\//g, "-")}.pdf`);
+    toast("Sucesso", "PDF das vistorias baixado", `${L.length} vistoria(s) · ${n} página(s)`);
+  }catch(e){ console.error(e); toast("Erro", "Não foi possível gerar o PDF das vistorias", msgErro(e)); }
+  S.carregando = ""; render();
+}
+Object.assign(ACOES_EXTRA, { ecvistpdf(){ return gerarPdfVistoriasCli(); } });
