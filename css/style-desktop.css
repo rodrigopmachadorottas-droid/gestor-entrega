@@ -1424,3 +1424,11 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .fm-x{display:flex;justify-content:center;color:var(--fg-3)}
 .fm-era{margin:-3.6px 0 2px 7.2px}
 @media (max-width:600px){.fm-row{grid-template-columns:minmax(0,1fr) auto;}.fm-n,.fm-x{justify-self:end}}
+/* v2.1.37: colunas das Informações Extras e filtro financeiro */
+.cols-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3.6px}
+.cols-lista li{display:flex;align-items:center;gap:5.4px;padding:3.6px 5.4px;border-radius:5.4px;background:var(--surface-2)}
+.cols-lista li.off{opacity:.6}
+.cols-lista .fck-row{flex:1;cursor:pointer}
+.fcols-btn{display:inline-flex;align-items:center;gap:5.4px;margin:0 0 5.4px 27px;text-align:left}
+.fcols-btn svg{width:12.6px;height:12.6px}
+.fck-row .dot{display:inline-block;width:8.1px;height:8.1px;border-radius:50%;margin-right:5.4px}

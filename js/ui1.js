@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.36";
+const VERSAO="v2.1.37";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -51,7 +51,7 @@ const S={conf:null,homeInd:null,adminPanel:false,simSel:"",menuAcoes:false,user:
   cli:{aba:"vinc",ubusca:"",filtro:"todas",und:null,q:"",novo:false,nform:{nome:"",telefone:"",email:""},busca:"",edit:null,form:{nome:"",telefone:"",email:""},del:false},hor:null,toasts:[],confirmReset:false,dark:false,locAba:"und"};
 const ME=()=>userByLogin(S.user);
 const OBRA=()=>obraById(S.obraId);
-function filtrosPadrao(u){ return {extras:false,f1:can(u,"admin","obra","instalacoes","visualizador"),f2:can(u,"admin","obra","qualidade","rc","visualizador"),f3:can(u,"admin","rc","financeiro","visualizador"),blocos:[]}; }
+function filtrosPadrao(u){ return {fin:[],extras:false,f1:can(u,"admin","obra","instalacoes","visualizador"),f2:can(u,"admin","obra","qualidade","rc","visualizador"),f3:can(u,"admin","rc","financeiro","visualizador"),blocos:[]}; }
 function fasesVisiveis(u){ return {extras:can(u,"admin","lider"),f1:can(u,"admin","obra","instalacoes","qualidade","visualizador"),f2:can(u,"admin","obra","qualidade","rc","visualizador"),f3:can(u,"admin","obra","qualidade","rc","financeiro","visualizador")}; }
 function resetFiltros(){ const u=ME(); S.fil=filtrosPadrao(u); S.ind.fil=filtrosPadrao(u); S.ind.fil.blocos=[]; S.ind.ini=""; S.ind.fim=""; }
 
@@ -175,7 +175,7 @@ function ordenarUnidades(arr){ return arr.sort((a,b)=>nivel1Nome(a).localeCompar
 function blocosObra(){ return DB.locais.filter(l=>l.id_obra===S.obraId).map(l=>l.nivel1).sort(); }
 function colunasUnidades(){
   const u=ME(), cfg=OBRA().config, f=S.fil, C=[];
-  if(f.extras){ C.push({h:"Fase",v:x=>FASES[(ETAPA[x.sub_etapa]||{}).f]||"",plain:1}); C.push({h:"Etapa",v:x=>(ETAPA[x.sub_etapa]||{}).n||"",plain:1}); C.push({h:"Cliente",v:x=>{const c=clienteById(x.id_cliente); return c?tituloCase(c.nome):"-";},plain:1,l:1}); C.push({h:"Análise Financeira",k:"financeiro",v:x=>finStatus(x)}); }
+  if(f.extras) colsExtrasAtivas().forEach(c=>C.push(c));
   if(f.f1){ cfg.testes.forEach(k=>{const te=TESTES.find(t=>t.k===k); C.push({h:te.nome,col:te.col,k:te.col,v:x=>x[te.col],teste:1});});
     if(can(u,"admin","obra","qualidade")) C.push({h:"Finalizando Unidade",k:"finalizando",v:x=>x.sub_etapa===3?"Pendente":x.sub_etapa>=4?"Concluído":""}); }
   if(f.f2){ C.push({h:"Vistoria Qualidade",k:"rep_vistoria_at",v:x=>x.rep_vistoria_at});
@@ -202,12 +202,13 @@ function telaUnidades(){
   const q=S.busca.trim().toLowerCase();
   // atalho: só as minhas pendências (o HALL some quando está ligado)
   const atalho=x=>!f.minhas||minhaPendencia(x);
-  const us=ordenarUnidades(unidadesObra(true).filter(x=>bateBusca(x,q)&&(!f.blocos.length||f.blocos.includes(nivel1Nome(x)))&&atalho(x)));
+  const fFin=f.fin||[], okFin=x=>!fFin.length||(!ehHall(x)&&fFin.includes(x.id_cliente?finStatus(x):"Sem cliente"));
+  const us=ordenarUnidades(unidadesObra(true).filter(x=>bateBusca(x,q)&&(!f.blocos.length||f.blocos.includes(nivel1Nome(x)))&&atalho(x)&&okFin(x)));
   const C=colunasUnidades(), podeLote=loteDisponivel(), hier=vistaUnd()==="hier";
-  const nFil=(f.extras?0:1)+(f.f1?0:1)+(f.f2?0:1)+(f.f3?0:1)+(f.blocos.length?1:0)+(f.minhas?1:0);
+  const nFil=(f.extras?0:1)+(f.f1?0:1)+(f.f2?0:1)+(f.f3?0:1)+(f.blocos.length?1:0)+(f.minhas?1:0)+((f.fin||[]).length?1:0);
   const lote=S.lote.on?loteBarHTML():"";
   const opt=(v,t)=>`<button data-act="vistaund" data-v="${v}" class="dd-opt ${vistaUnd()===v?"on":""}" role="menuitemradio" aria-checked="${vistaUnd()===v}"><span class="dd-ck">${vistaUnd()===v?IC.check:""}</span>${t}</button>`;
-  const acoes=[`<div class="dd-lbl">Visualização</div>`,opt("tabela","Visão tabela"),opt("hier","Visão hierarquia"),`<hr class="dd-sep"><button data-act="fluxound" class="dd-opt">Fluxograma</button>`,
+  const acoes=[`<div class="dd-lbl">Visualização</div>`,opt("tabela","Visão tabela"),opt("hier","Visão hierarquia"),`<hr class="dd-sep"><button data-act="fluxound" class="dd-opt">Fluxograma</button>`,podeColsExtras()?`<button data-act="colsabrir" class="dd-opt">Mostrar/ocultar colunas</button>`:"",
     podeLote?`<hr class="dd-sep"><button data-act="loteon" class="dd-opt">Ações em lote</button>`:""].filter(Boolean);
   const menu=`<div class="dd-wrap"><button class="iconbtn" data-act="menuacoes" aria-label="Mais ações" aria-expanded="${!!S.menuAcoes}">${IC.dots}</button>${S.menuAcoes?`<div class="dd-scrim" data-act="menuacoes"></div><div class="dropdown" role="menu">${acoes.join("")}</div>`:""}</div>`;
   let body;
@@ -222,7 +223,7 @@ function telaUnidades(){
       ${celulasOuHall(x,C)}</tr>`).join("")}
   </tbody></table></div>`;
   }
-  return topbar("Unidades",buscaBox("busca",S.busca,OBRA().config.tipo==="casa"?"Pesquisar casa":"Pesquisar (ex.: 101 ou A101)")+menu+filtroBtn(nFil))+`<main class="screen unid${hier?" hier":""}">${lote}${body}</main>`+drawerUnidades();
+  return topbar("Unidades",buscaBox("busca",S.busca,OBRA().config.tipo==="casa"?"Pesquisar casa":"Pesquisar (ex.: 101 ou A101)")+menu+filtroBtn(nFil))+`<main class="screen unid${hier?" hier":""}">${lote}${body}</main>`+drawerUnidades()+(S.colsCfg?popupColsExtras():"");
 }
 /* ----- visão hierarquia: bloco > pavimento > tabela com a unidade e as colunas ----- */
 const HIER_FASES=[["f1","Produção",x=>(ETAPA[x.sub_etapa]||{}).f===1],["f2","Vistorias",x=>(ETAPA[x.sub_etapa]||{}).f===2],["f3","Entrega",x=>(ETAPA[x.sub_etapa]||{}).f===3&&x.sub_etapa!==11],["ok","Concluídas",x=>x.sub_etapa===11]];
@@ -267,7 +268,8 @@ function drawerUnidades(){
   if(!S.drawer) return "";
   const v=fasesVisiveis(ME()), f=S.fil;
   const ck=(k,t)=>v[k]?fck("f-"+k,`data-fil="${k}"`,f[k],t):"";
-  return drawerShell(`<div class="fsec"><b class="flbl">Atalhos</b>${fck("f-minhas",'data-fil="minhas"',f.minhas,"Só as minhas pendências")}</div><hr><div class="fsec"><b class="flbl">Fases</b>${ck("extras","Informações Extras")}${ck("f1","Produção")}${ck("f2","Vistorias")}${ck("f3","Entrega")}</div><hr>${blocosDD(f.blocos,"filbloco")}`,"limparfil");
+  return drawerShell(`<div class="fsec"><b class="flbl">Atalhos</b>${fck("f-minhas",'data-fil="minhas"',f.minhas,"Só as minhas pendências")}</div><hr><div class="fsec"><b class="flbl">Fases</b>${ck("extras","Informações Extras")}${v.extras&&f.extras&&podeColsExtras()?`<button class="linkbtn small fcols-btn" data-act="colsabrir">${IC.settings||IC.edit}Mostrar/ocultar colunas das Informações Extras</button>`:""}${ck("f1","Produção")}${ck("f2","Vistorias")}${ck("f3","Entrega")}</div><hr>
+    <div class="fsec"><b class="flbl">Análise financeira</b>${["Liberado","Bloqueado","Pendente","Sem cliente"].map(st=>fck("ff-"+st.replace(" ",""),`data-filfin="${st}"`,(f.fin||[]).includes(st),`<i class="dot fs-${st==="Liberado"?"ok":st==="Bloqueado"?"bad":st==="Pendente"?"warn":"neu"}"></i>${st}`)).join("")}</div><hr>${blocosDD(f.blocos,"filbloco")}`,"limparfil");
 }
 
 /* ================= POPUP DA UNIDADE ================= */
@@ -322,3 +324,46 @@ function agendaTab(){
 }
 const antecedenciaOk=str=>{ const d=parseAg(str); return !!d&&d.getTime()>=Date.now()+864e5; };
 const mesNome=d=>{const s=d.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}).replace(" de "," "); return s.charAt(0).toUpperCase()+s.slice(1);};
+
+/* ----- colunas das Informações Extras: escolher quais aparecem e a ordem (admin e líder; fica salvo no perfil) ----- */
+const COLS_EXTRAS=[
+  {id:"fase",h:"Fase",on:1,c:{v:x=>FASES[(ETAPA[x.sub_etapa]||{}).f]||"",plain:1}},
+  {id:"etapa",h:"Etapa",on:1,c:{v:x=>(ETAPA[x.sub_etapa]||{}).n||"",plain:1}},
+  {id:"cliente",h:"Cliente",on:1,c:{v:x=>{const c=clienteById(x.id_cliente); return c?tituloCase(c.nome):"-";},plain:1,l:1}},
+  {id:"fin",h:"Análise Financeira",on:1,c:{k:"financeiro",v:x=>finStatus(x)}},
+  {id:"motivo",h:"Motivo financeiro",on:0,c:{v:x=>x.id_cliente&&finStatus(x)!=="Pendente"?x.financeiro_motivo||"":"",plain:1,l:1}},
+  {id:"telefone",h:"Telefone",on:0,c:{v:x=>{const c=clienteById(x.id_cliente); return c&&c.telefone?fmtTel(c.telefone):"";},plain:1}},
+  {id:"email",h:"E-mail",on:0,c:{v:x=>{const c=clienteById(x.id_cliente); return c?c.email||"":"";},plain:1,l:1}},
+  {id:"prioridade",h:"Prioridade",on:0,c:{v:x=>x.prioridade||"",plain:1}}
+];
+const podeColsExtras=()=>can(ME(),"admin","lider");
+// lista salva (ordem + visível) misturada com as colunas que existem hoje (coluna nova entra no fim, com o padrão dela)
+function colsExtrasCfg(){
+  const salvo=(S.perfil&&S.perfil.prefs&&Array.isArray(S.perfil.prefs.colsExtras))?S.perfil.prefs.colsExtras:[];
+  const L=salvo.filter(s=>COLS_EXTRAS.some(c=>c.id===s.id)).map(s=>({id:s.id,on:!!s.on}));
+  COLS_EXTRAS.forEach(c=>{ if(!L.some(s=>s.id===c.id)) L.push({id:c.id,on:!!c.on}); });
+  return L;
+}
+const colsExtrasAtivas=()=>colsExtrasCfg().filter(s=>s.on).map(s=>{ const c=COLS_EXTRAS.find(z=>z.id===s.id); return {h:c.h,...c.c}; });
+function popupColsExtras(){
+  const L=S.colsCfg, nOn=L.filter(s=>s.on).length;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="Colunas das Informações Extras"><div class="scrim" data-act="colsfechar"></div><div class="box sm2">
+    <div class="mhead"><div class="t"><b class="conf-t">Colunas das Informações Extras</b><div class="small muted">Escolha quais aparecem na tabela de unidades e a ordem. Fica salvo para você.</div></div><button class="iconbtn" data-act="colsfechar" aria-label="Fechar">${IC.close}</button></div>
+    <div class="mbody"><ul class="cols-lista">${L.map((s,i)=>{ const c=COLS_EXTRAS.find(z=>z.id===s.id);
+      return `<li class="${s.on?"":"off"}"><label class="fck-row"><input type="checkbox" data-colon="${i}" ${s.on?"checked":""} hidden><span class="fck ${s.on?"on":""}">${IC.check}</span>${esc(c.h)}</label><span class="spacer"></span>
+        <button class="iconbtn" data-act="colsmov" data-i="${i}" data-d="-1" aria-label="Subir ${esc(c.h)}" ${i?"":"disabled"}>${IC.chevU}</button><button class="iconbtn" data-act="colsmov" data-i="${i}" data-d="1" aria-label="Descer ${esc(c.h)}" ${i<L.length-1?"":"disabled"}>${IC.chevD}</button></li>`; }).join("")}</ul>
+      ${nOn?"":`<span class="small t-bad">Nenhuma coluna marcada: as Informações Extras ficam vazias.</span>`}</div>
+    <div class="mfoot"><button class="btn ghost" data-act="colspadrao">Padrão</button><span class="spacer"></span><button class="btn ghost" data-act="colsfechar">Cancelar</button><button class="btn primary btn-ic" data-act="colssalvar">${IC.check}Salvar</button></div></div></div>`;
+}
+Object.assign(ACOES_EXTRA,{
+  colsabrir(){ if(!podeColsExtras()) return; S.colsCfg=colsExtrasCfg(); S.drawer=false; S.menuAcoes=false; },
+  colsfechar(){ S.colsCfg=null; },
+  colsmov(el){ const L=S.colsCfg, i=+el.dataset.i, j=i+ +el.dataset.d; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; },
+  colspadrao(){ S.colsCfg=COLS_EXTRAS.map(c=>({id:c.id,on:!!c.on})); },
+  async colssalvar(){ const L=S.colsCfg; S.colsCfg=null; S.fil.extras=true; await API.salvarPrefs({colsExtras:L}); toast("Sucesso","Colunas salvas"); }
+});
+INPUT_EXTRA.push((t,ev)=>{
+  if(t.dataset.colon!=null&&S.colsCfg){ S.colsCfg[+t.dataset.colon].on=t.checked; return "render"; }
+  if(t.dataset.filfin!=null){ const st=t.dataset.filfin, L=S.fil.fin||[]; S.fil.fin=t.checked?[...L.filter(x=>x!==st),st]:L.filter(x=>x!==st); return "render"; }
+  return false;
+});
