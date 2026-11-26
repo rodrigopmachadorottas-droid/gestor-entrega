@@ -12,7 +12,7 @@ function nomeCampoDesf(ctx, k){
   if(k === "sub_etapa") return "Etapa";
   const te = TESTES.find(t => t.col === k); if(te) return te.nome;
   return { rep_vistoria_at:"Vistoria Qualidade", rep_vistoria_previa:"Vistoria Prévia", rep_vistoria_cliente:"Vistoria Cliente", rep_vistoria_qualidade:"Vistoria Qualidade",
-    rep_vistoria_arq:"Vistoria Arquitetura", rep_vistoria_sindico:"Vistoria Síndico", agendamento:ctx === "ac" ? "Agendamento Síndico" : "Agendamento Cliente" }[k] || k;
+    rep_vistoria_arq:"Vistoria Arquitetura", rep_vistoria_sindico:"Vistoria Síndico", agendamento:ctx === "ac" ? "Agendamento Síndico" : "Agendamento Cliente", entrega:"Entrega das Chaves" }[k] || k;
 }
 const valorCampoDesf = (ctx, k, v) => k === "sub_etapa" ? ((ctx === "ac" ? ETAPA_AC : ETAPA)[v] || {}).n || v : (v || "(vazio)");
 const ordemTarefa = (a, b) => String(a.data).localeCompare(String(b.data)) || a.id - b.id;

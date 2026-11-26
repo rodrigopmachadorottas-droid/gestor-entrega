@@ -57,7 +57,7 @@ document.addEventListener("click",e=>{
     fecharpop(){ S.popup=null; S.ag=null; S.conf=null; },
     abrirconf(){ abrirConf(el.dataset.ctx,el.dataset.a,el.dataset.k); },
     conffechar(){ S.conf=null; },
-    confok(){ confirmarAcao(el.dataset.dec); },
+    confok(){ return confirmarAcao(el.dataset.dec); },
     homeind(){ S.homeInd=S.homeInd?null:{etapa:"rep_teste_esgoto"}; },
     acaound(){
       const x=DB.unidades.find(u=>u.id===S.popup.id), a=el.dataset.a, col=el.dataset.col, k=el.dataset.k;
@@ -229,6 +229,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.pdfe&&S.pdfCfg){ const L=S.pdfCfg.etapas, k=t.dataset.pdfe; S.pdfCfg.etapas=t.checked?[...L,k]:L.filter(x=>x!==k); render(); return; }
   if(t.id==="imp-arq"&&S.imp&&t.files[0]){ lerPlanilha(t.files[0]); t.value=""; return; }
   if(t.id==="imp-obra"&&S.imp){ S.imp.origem=+t.value||null; S.imp.sel=[]; render(); return; }
+  if(t.dataset.cfgresp){ const c=OBRA().config, l=t.dataset.cfgresp, r=(c.responsaveis||[]).filter(x=>x!==l); if(t.checked) r.push(l); c.responsaveis=r; saveDB(); render(); return; }
   if(t.dataset.cfg){ OBRA().config[t.dataset.cfg]=t.checked; saveDB(); render(); return; }
   if(t.dataset.hor==="exc"){ const h=S.hor.exc.slots[+t.dataset.i]; h[t.dataset.f]= t.dataset.f==="Pessoas"? Math.max(1,+t.value||1) : t.value; return; }
   if(t.dataset.hor){ S.hor.sujo=true; const h=S.hor.draft[t.dataset.hor][+t.dataset.i]; h[t.dataset.f]= t.dataset.f==="Pessoas"? Math.max(1,+t.value||1) : t.value; return; }

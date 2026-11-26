@@ -62,6 +62,7 @@ function gerarDadosTeste(){
   const FIN=[["Liberado","Quitado, não necessita termo"],["Liberado","Financiamento aprovado pela Caixa"],["Liberado","Quitado, não necessita termo"],["Bloqueado","Saldo devedor em aberto"],["Bloqueado","Aguardando assinatura do contrato de financiamento"],["Pendente","Em análise pelo financeiro"]];
   d.unidades.forEach(u=>{
     if(u.id_cliente && R()<0.85){const f=pick(FIN); u.financeiro_status=f[0]; u.financeiro_motivo=f[1];}
+    if(u.sub_etapa===8) u.sub_etapa=etapaPorFin(u.financeiro_status);   // fluxo 2.1.31: o financeiro decide a etapa depois da vistoria do cliente
     if(u.id_cliente && R()<0.06) u.prioridade=pick(["Investidor","Reclame Aqui","Jurídico"]);
   });
   return d;

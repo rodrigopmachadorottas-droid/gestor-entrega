@@ -1301,3 +1301,9 @@ table.grid td.c-st.na{background:var(--input);color:var(--fg-3,#aaa);font-weight
 .desf-lista{margin:0;padding-left:16.2px;display:flex;flex-direction:column;gap:4.5px;font-size:.88rem}
 .desf-tab td{padding:4.5px 7.2px;white-space:nowrap}
 .tem-id{cursor:help;text-decoration:underline dotted;text-underline-offset:2.7px}
+/* v2.1.31: financeiro bloqueado deixa as colunas que não são de status em vermelho claro; Negociação N/A em cinza */
+:root{--fbloq:#FBE3E1}
+:root[data-theme="dark"]{--fbloq:#3D2422}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fbloq:#3D2422}}
+table.grid tbody tr.fbloq td:not(.c-st){background:var(--fbloq)}
+table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.85}

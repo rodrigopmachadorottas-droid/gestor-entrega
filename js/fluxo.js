@@ -23,7 +23,7 @@ const fxV = (x, y1, y2) => `M ${x} ${y1} L ${x} ${y2}`;
 // caixa: [x, y, rótulo (| quebra linha), chave, cargo embaixo?]
 function fxDefsUnidade(){
   return {
-    vb:[75, -16, 2211, 534],
+    vb:[75, -16, 2310, 534],
     linhas:[
       ["ln", fxH(331, 243, 376), ["lib", "t"]],
       ["ln", "M 391 228 L 391 189 Q 391 182 398 182 L 430 182", ["lib", "aguafria"]],
@@ -49,9 +49,9 @@ function fxDefsUnidade(){
       ["ln", "M 1590 266 L 1590 326 Q 1590 333 1583 333 L 1455 333", ["vc", "c7"]],
       ["ln", fxH(1670, 243, 1716), ["vc", "neg"]],
       ["ln", "M 1731 258 L 1731 277 Q 1731 284 1738 284 L 1850 284", ["vc", "neg"]],
-      ["ln", "M 1731 228 L 1731 215 Q 1731 208 1738 208 L 2060 208", ["vc"]],
-      ["ln", fxH(2010, 284, 2045), ["neg", "chaves"]],
-      ["ln", fxV(2125, 261, 230), ["chaves"]]
+      ["ln", "M 1731 228 L 1731 215 Q 1731 208 1738 208 L 2045 208", ["vc", "chaves"]],
+      ["ln", "M 2010 284 L 2118 284 Q 2125 284 2125 277 L 2125 231", ["neg", "chaves"]],
+      ["ln", fxH(2205, 208, 2240), ["chaves"]]
     ],
     caixas:[
       [171, 220, "Liberação de Testes", "lib"],
@@ -69,17 +69,18 @@ function fxDefsUnidade(){
       [1295, 310, "Correção Obra", "c7"],
       [1510, 220, "Vistoria Cliente", "vc"],
       [1850, 261, "Negociação Financeira", "neg"],
-      [2045, 261, "Entrega de Chaves", "chaves", true]
+      [2045, 185, "Entrega de Chaves", "chaves"]
     ],
     losangos:[["M 391 228 L 406 243 L 391 258 L 376 243 Z", ["t"]], ["M 633 228 L 648 243 L 633 258 L 618 243 Z", ["fin"]]],
     extra:`<path d='M 1731 228 L 1746 243 L 1731 258 L 1716 243 Z' fill='none' stroke='#323130' stroke-width='1.8'/><text x='1731' y='247.5' text-anchor='middle' style='font-family:sans-serif;font-size:13px;font-weight:700;fill:#323130;'>?</text>
-      <rect x='2060' y='186' width='130' height='44' rx='22' fill='#323130'/><text x='2125' y='212' class='tt' fill='#ffffff'>Concluída</text>
+      <rect x='2240' y='186' width='130' height='44' rx='22' fill='#323130'/><text x='2305' y='212' class='tt' fill='#ffffff'>Concluída</text>
+      <text x='1731' y='322' class='rr' text-anchor='middle' fill='#706F6E'>Financeiro pendente: espera na Análise Financeira</text>
       <text x='450' y='420' style='font-family:sans-serif;font-size:14px;font-weight:700;fill:#323130;'>Validação Técnica</text>
       <text x='1789' y='276' class='rr' text-anchor='middle' fill='#706F6E'>Unidade Bloqueada</text><text x='1788' y='200' class='rr' text-anchor='middle' fill='#706F6E'>Unidade Liberada</text>`,
     bolas:[
       [331, 243, "ok", ["lib"]], [590, 121, "ok", ["esgoto"]], [590, 182, "ok", ["aguafria"]], [590, 243, "ok", ["eletrico"]], [591, 304, "ok", ["dreno"]], [590, 365, "ok", ["gas"]],
       [835, 243, "ok", ["fin"]], [965, 266, "x", ["vq"]], [1027, 310, "ok", ["c13"]], [1045, 243, "ok", ["vq", "previa"]], [1170, 266, "x", ["previa"]], [1232, 310, "ok", ["c11"]],
-      [1250, 243, "ok", ["previa"]], [1455, 243, "av", ["ag"]], [1375, 291, "ok", ["c7"]], [1590, 266, "x", ["vc"]], [1670, 243, "ok", ["vc"]], [2010, 284, "ok", ["neg"]], [2125, 261, "av", ["chaves"]]
+      [1250, 243, "ok", ["previa"]], [1455, 243, "av", ["ag"]], [1375, 291, "ok", ["c7"]], [1590, 266, "x", ["vc"]], [1670, 243, "ok", ["vc"]], [2010, 284, "ok", ["neg"]], [2205, 208, "ok", ["chaves"]]
     ]
   };
 }
@@ -112,7 +113,8 @@ const FX_CARGO_UND = { lib:[["obra"], "Obra"], esgoto:[["instalacoes"], "Instala
 const FX_CARGO_AC = { lib:[["obra"], "Obra"], vq:[["qualidade"], "Qualidade"], arq:[["arquitetura"], "Arquitetura"], ag:[["rc"], "RC"], sind:[["qualidade"], "Qualidade"], corr:[["obra"], "Obra"] };
 
 function fxSvg(tipo, escala){
-  const und = tipo === "und", D = und ? fxDefsUnidade() : fxDefsArea(), C = und ? FX_CARGO_UND : FX_CARGO_AC, u = ME(), cfg = OBRA().config;
+  const und = tipo === "und", D = und ? fxDefsUnidade() : fxDefsArea(), u = ME(), cfg = OBRA().config;
+  const C = !und ? FX_CARGO_AC : cfg.rcVistoria ? { ...FX_CARGO_UND, vc:[["qualidade", "obra", "rc"], "Qualidade · Obra · RC"] } : FX_CARGO_UND;
   // existe nesta obra? (testes que a obra não faz e vistoria prévia ficam apagados)
   const existe = k => !und ? true : TESTES.some(t => t.k === k) ? cfg.testes.includes(k) : (k === "previa" || k === "c11") ? !!cfg.previa : true;
   const op = ks => (ks || []).every(existe) ? 1 : 0.4;

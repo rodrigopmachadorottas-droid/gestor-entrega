@@ -19,7 +19,7 @@ const TIPOS_CAMPO = {
   ckcorr:     { nome:"Itens a corrigir", desc:"", max:1, oculto:true },   // correção de vistoria com checklist (automático)
   data:       { nome:"Data", desc:"", max:1, oculto:true }   // agendar vistoria do síndico (fixo)
 };
-const NOME_ACAO = { vistoriar:"Vistoriar", liberar:"Liberar", cancelar:"Cancelar", aprovar:"Aprovar", reprovar:"Reprovar", corrigir:"Pendências corrigidas", finalizar:"Finalizar unidade", aprovarDireto:"Aprovar direto", agendar:"Agendar vistoria" };
+const NOME_ACAO = { vistoriar:"Vistoriar", liberar:"Liberar", cancelar:"Cancelar", aprovar:"Aprovar", reprovar:"Reprovar", corrigir:"Pendências corrigidas", finalizar:"Finalizar unidade", aprovarDireto:"Aprovar direto", agendar:"Agendar vistoria", iniciar:"Iniciar vistoria", entregar:"Entregar chaves" };
 
 // todas as ações configuráveis, agrupadas pela etapa (na ordem do fluxo)
 // áreas comuns: chave "ac:<etapa>:<ação>"
@@ -50,7 +50,8 @@ function grupoAcoes(){
   G.push({ k:"rep_vistoria_at", nome:"Vistoria Qualidade", acoes:[["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
   G.push({ k:"rep_vistoria_previa", nome:"Vistoria Prévia", acoes:[["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
   G.push({ k:"agendamento", nome:"Agendamento com Cliente", acoes:[["agendar","Agendar vistoria"],["cancelar","Cancelar agendamento"]] });
-  G.push({ k:"rep_vistoria_cliente", nome:"Vistoria do Cliente", acoes:[["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
+  G.push({ k:"rep_vistoria_cliente", nome:"Vistoria do Cliente", acoes:[["iniciar","Iniciar vistoria (obras em que o RC registra)"],["aprovar","Aprovar"],["reprovar","Reprovar"],["corrigir","Pendências corrigidas"]] });
+  G.push({ k:"entrega", nome:"Entrega das Chaves", acoes:[["entregar","Entregar chaves"]] });
   return G.map(grupoVist);
 }
 const novoIdCampo = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -79,6 +80,8 @@ function camposPadrao(key){
   if(a === "vistoriar" && sec === "rep_vistoria_cliente") return [{ ...ck(), fotoRep:false, fotoCor:false },
     { id:"assinatura", tipo:"assinatura", rotulo:"Assinatura do cliente", obrig:true },
     { id:"eng", tipo:"simnao", rotulo:"O cliente veio com engenheiro ou responsável técnico?", obrig:false, textoSim:"Nome do engenheiro (opcional)", laudo:true }];
+  if(sec === "rep_vistoria_cliente" && a === "iniciar") return [{ id:"eng", tipo:"simnao", rotulo:"O cliente veio com engenheiro ou responsável técnico?", obrig:false, textoSim:"Nome do engenheiro (opcional)", laudo:true }, obs()];
+  if(sec === "negociacao" && a === "aprovar") return [{ id:"motivo", tipo:"lista", rotulo:"Motivo da liberação", obrig:true, opcoes:[...FIN_MOTIVOS.Liberado], principal:true, outros:false }];
   if(a === "vistoriar") return [];   // sem checklist = etapa normal (Aprovar/Reprovar)
   return [obs()];
 }

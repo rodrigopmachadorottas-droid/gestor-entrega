@@ -19,6 +19,15 @@ function horariosDia(obraId,dk,cfgId){
 }
 function ocupacao(obraId,agStr,exceto){ return DB.unidades.filter(u=>u.id_obra===obraId&&u.agendamento===agStr&&u.id!==exceto).length; }
 
+// depois da vistoria do cliente aprovada, o financeiro decide: Liberado → Entrega das Chaves, Bloqueado → Negociação, Pendente → espera na Análise
+const etapaPorFin=st=>st==="Liberado"?10:st==="Bloqueado"?9:8;
+// vistoria do cliente "Em andamento": o RC iniciou (informou quem da obra faz) e ainda não concluiu
+function inicioVistCli(u,T){
+  if(!has(u.rep_vistoria_cliente,"Pendente")) return null;
+  const L=(T||DB.tarefas.filter(t=>t.id_unidade===u.id)).filter(t=>t.coluna==="rep_vistoria_cliente"||(t.coluna==="agendamento"&&t.acao==="cancelar")).sort((a,b)=>a.data.localeCompare(b.data)).at(-1);
+  return L&&L.acao==="iniciar"&&L.repeticao===repN(u.rep_vistoria_cliente)?L:null;
+}
+const statusVistCli=(u,T)=>inicioVistCli(u,T)?"Em andamento":u.rep_vistoria_cliente;
 function recalcEtapa(old,u,cfg,explicita){
   let s = explicita ?? old;
   const testes=cfg.testes.map(k=>u["rep_teste_"+k]);
@@ -27,7 +36,7 @@ function recalcEtapa(old,u,cfg,explicita){
     case 2: if(testes.some(blank)) s=1; else if(testes.every(x=>has(x,"Aprovado"))) s=3; break;
     case 4: if(has(u.rep_vistoria_at,"Aprovado")) s=cfg.previa?41:5; else if(has(u.rep_vistoria_at,"Reprovado")) s=7; break;
     case 41: if(has(u.rep_vistoria_previa,"Aprovado")) s=5; else if(has(u.rep_vistoria_previa,"Reprovado")) s=7; break;
-    case 6: if(has(u.rep_vistoria_cliente,"Aprovado")) s=8; else if(has(u.rep_vistoria_cliente,"Reprovado")) s=7; break;
+    case 6: if(has(u.rep_vistoria_cliente,"Aprovado")) s=etapaPorFin(u.financeiro_status); else if(has(u.rep_vistoria_cliente,"Reprovado")) s=7; break;
   }
   return s;
 }
@@ -60,15 +69,21 @@ function executarAcao(u,acao,col,o){
     if(acao==="agendar"){ rep=m; tAg=o.agendamento; sub=6; p.agendamento=o.agendamento; p.rep_vistoria_cliente=`Pendente ${m}°`; }
     else if(acao==="cancelar"){ sub=5; p.agendamento="Pendente"; p.rep_vistoria_cliente= m>1?`Pendente ${m}°`:""; }
   } else if(col==="rep_vistoria_cliente"){
-    if(acao==="aprovar"){ rep=n; p[col]=`Aprovado ${n}°`; p.agendamento="Concluído"; }
+    if(acao==="iniciar"){ rep=n; }
+    else if(acao==="aprovar"){ rep=n; p[col]=`Aprovado ${n}°`; p.agendamento="Concluído"; }
     else if(acao==="reprovar"){ rep=n; p[col]=`Reprovado ${n}°`; }
     else if(acao==="corrigir"){ rep=n+1; p[col]=`Pendente ${n+1}°`; sub=5; p.agendamento="Pendente"; }
+  } else if(col==="entrega"){
+    if(acao==="entregar") sub=11;
   }
   const antes={sub_etapa:old}; Object.keys(p).forEach(k=>antes[k]=u[k]??"");
+  if(col==="rep_vistoria_cliente"&&acao==="aprovar") antes.financeiro_status=u.financeiro_status??"";   // a etapa seguinte depende do financeiro
   Object.assign(u,p);
   u.sub_etapa=recalcEtapa(old,u,cfg,sub);
   const t={id:nextId("tarefas"),id_obra:u.id_obra,id_unidade:u.id,acao:acao==="aprovarDireto"?"finalizar":acao,
     etapa_antiga:old,etapa_nova:u.sub_etapa,obs:o.obs||"",repeticao:rep,coluna:col,autor:o.autor,data:(o.data||new Date()).toISOString(),agendamento:tAg};
+  // RC registra a vistoria: no Iniciar fica quem da obra vai fazer; na conclusão, conta para essa pessoa e guarda quem registrou no app
+  if(o.responsavel){ if(acao==="iniciar") t.responsavel=o.responsavel; else if(o.responsavel!==o.autor){ t.autor=o.responsavel; t.registrado_por=o.autor; } }
   if(o.anexos&&o.anexos.length) t.anexos=o.anexos; if(o.checklist) t.checklist=o.checklist; if(o.assinatura) t.assinatura=o.assinatura; if(o.campos&&o.campos.length) t.campos=o.campos;
   DB.tarefas.push(t);
   let laudo=null;
@@ -170,12 +185,32 @@ function secoesUnidade(u,user,fases){
     });
     S.push({key:"agendamento",col:"agendamento",titulo:"Agendamento com Cliente",status:u.agendamento,moves:mv,acts});
   }
-  if(fases.f2 && secaoVisivel(user,"obra","qualidade") && !blank(u.rep_vistoria_cliente)){
-    const v=u.rep_vistoria_cliente, acts=[], agendado=has(u.agendamento,"/");
-    if(has(v,"Pendente")&&agendado&&can(user,"qualidade","obra")){ acts.push({a:"aprovar",l:"Aprovar",k:"ok"}); acts.push({a:"reprovar",l:"Reprovar",k:"bad"}); }
+  if(fases.f2 && secaoVisivel(user,"obra","qualidade",...(cfg.rcVistoria?["rc"]:[])) && !blank(u.rep_vistoria_cliente)){
+    const v=u.rep_vistoria_cliente, acts=[], agendado=has(u.agendamento,"/"), ini=inicioVistCli(u,T);
+    // obra com "RC registra a vistoria": precisa Iniciar (informar quem da obra faz) antes de concluir; o RC também conclui
+    const quem=cfg.rcVistoria?["qualidade","obra","rc"]:["qualidade","obra"];
+    if(cfg.rcVistoria&&has(v,"Pendente")&&agendado&&!ini&&can(user,...quem)) acts.push({a:"iniciar",l:"Iniciar vistoria",k:"info"});
+    if(has(v,"Pendente")&&agendado&&(!cfg.rcVistoria||ini)&&can(user,...quem)){ acts.push({a:"aprovar",l:"Aprovar",k:"ok"}); acts.push({a:"reprovar",l:"Reprovar",k:"bad"}); }
     if(has(v,"Reprovado")&&can(user,"obra")) acts.push({a:"corrigir",l:"Corrigir",k:"primary"});
-    const mv=T.filter(t=>t.coluna==="rep_vistoria_cliente"||(t.coluna==="agendamento"&&t.acao==="agendar")).map(t=>t.coluna==="agendamento"?mov(t,"info",`agendou a ${t.repeticao}ª vistoria com o cliente para ${t.agendamento}.`):movVist(t));
-    S.push({key:"rep_vistoria_cliente",col:"rep_vistoria_cliente",titulo:"Vistoria do Cliente",status:v,moves:mv,acts,aviso:[has(v,"Pendente")&&!agendado?"Aguardando agendamento pelo RC.":"",...(DB.laudos||[]).filter(L=>L.id_unidade===u.id).map(L=>L.status==="pendente"?`Laudo do engenheiro (${L.engenheiro||"responsável do cliente"}) pendente de envio desde ${fmtData(new Date(L.criado_em))}.`:`Laudo do engenheiro recebido em ${fmtData(new Date(L.recebido_em))}.`)].filter(Boolean).join(" ")});
+    const mv=T.filter(t=>t.coluna==="rep_vistoria_cliente"||(t.coluna==="agendamento"&&t.acao==="agendar")).map(t=>t.coluna==="agendamento"?mov(t,"info",`agendou a ${t.repeticao}ª vistoria com o cliente para ${t.agendamento}.`)
+      :t.acao==="iniciar"?mov(t,"info",`iniciou a ${t.repeticao?t.repeticao+"ª ":""}vistoria com o cliente e informou o responsável pela vistoria: ${nomeUsuario(t.responsavel||"")}.`):movVist(t));
+    S.push({key:"rep_vistoria_cliente",col:"rep_vistoria_cliente",titulo:"Vistoria do Cliente",status:ini?"Em andamento":v,moves:mv,acts,aviso:[has(v,"Pendente")&&!agendado?"Aguardando agendamento pelo RC.":"",ini?`Em andamento desde ${fmtDT(new Date(ini.data))} · responsável: ${nomeUsuario(ini.responsavel||"")}.`:"",...(DB.laudos||[]).filter(L=>L.id_unidade===u.id).map(L=>L.status==="pendente"?`Laudo do engenheiro (${L.engenheiro||"responsável do cliente"}) pendente de envio desde ${fmtData(new Date(L.criado_em))}.`:`Laudo do engenheiro recebido em ${fmtData(new Date(L.recebido_em))}.`)].filter(Boolean).join(" ")});
+  }
+  // Negociação Financeira: unidade bloqueada no financeiro depois da vistoria do cliente aprovada
+  const passouNeg=T.some(t=>t.etapa_nova===9);
+  if(fases.f3 && (u.sub_etapa===9||passouNeg) && (podeFinanceiro(user)||secaoVisivel(user,"rc","financeiro"))){
+    const acts=[]; if(u.sub_etapa===9&&podeFinanceiro(user)) acts.push({a:"aprovar",l:"Aprovar negociação",k:"ok"});
+    const mv=T.filter(t=>t.etapa_nova===9||(t.etapa_antiga===9&&t.etapa_nova!==9)).map(t=>t.etapa_nova===9
+      ?mov(t,"bad",t.coluna==="financeiro"?`bloqueou o financeiro (${t.obs}) e a unidade foi para negociação.`:"aprovou a vistoria com o cliente; o financeiro está bloqueado e a unidade foi para negociação.")
+      :mov(t,"ok",t.etapa_nova===10?`aprovou a negociação (${t.obs}) e liberou a unidade para a entrega das chaves.`:`mudou o financeiro para ${t.obs} e a unidade voltou para a Análise Financeira.`));
+    S.push({key:"negociacao",col:"negociacao",titulo:"Negociação Financeira",status:u.sub_etapa===9?"Pendente":"Concluído",moves:mv,acts,
+      aviso:u.sub_etapa===9?`Financeiro bloqueado: ${u.financeiro_motivo||"sem motivo"}.`:""});
+  }
+  if(fases.f3 && u.sub_etapa>=10 && secaoVisivel(user,"rc","financeiro")){
+    const acts=[]; if(u.sub_etapa===10&&can(user,"rc")) acts.push({a:"entregar",l:"Entregar chaves",k:"ok"});
+    const mv=T.filter(t=>t.coluna==="entrega"||(t.etapa_nova===10&&t.etapa_antiga!==10)).map(t=>t.coluna==="entrega"?mov(t,"ok","entregou as chaves ao cliente. Unidade concluída.")
+      :mov(t,"info",t.coluna==="financeiro"?"liberou o financeiro e a unidade foi para a entrega das chaves.":"aprovou a vistoria com o cliente (financeiro liberado) e liberou a entrega das chaves."));
+    S.push({key:"entrega",col:"entrega",titulo:"Entrega das Chaves",status:u.sub_etapa===10?"Pendente":"Concluído",moves:mv,acts});
   }
   return S.map(s=>vistAplicar(s,"und"));
 }
@@ -187,7 +222,7 @@ function movTeste(t){
 function movVist(t){
   const n=t.repeticao?`${t.repeticao}ª `:"";
   const m={aprovar:["ok",`aprovou a unidade na ${n}vistoria.`],reprovar:["bad",`reprovou a unidade na ${n}vistoria.`],corrigir:["primary",`corrigiu as pendências e liberou a unidade para fazer a ${n}vistoria.`]}[t.acao]||["neutral",t.acao];
-  return mov(t,m[0],m[1]);
+  return mov(t,m[0],m[1]+(t.registrado_por?` (registrado no app por ${nomeUsuario(t.registrado_por)})`:""));
 }
 
 function secoesArea(a,user){
@@ -217,6 +252,7 @@ function secoesArea(a,user){
 function stClass(v){
   if(blank(v)) return "";
   if(has(v,"Reprovado")||v==="Bloqueado") return "bad";
+  if(v==="Em andamento") return "info";
   if(has(v,"Aprovado")||v==="Concluído"||v==="Liberado"||v==="Finalizado"||v==="Corrigido") return "ok";
   if(has(v,"/")||v==="Agendado") return "info";
   if(has(v,"Pendente")) return "warn";

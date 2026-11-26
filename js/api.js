@@ -65,6 +65,8 @@ function normTarefa(t){
   if(t.checklist == null) delete t.checklist;
   if(t.campos == null) delete t.campos;
   if(t.assinatura == null) delete t.assinatura;
+  if(t.responsavel == null) delete t.responsavel;
+  if(t.registrado_por == null) delete t.registrado_por;
   return t;
 }
 
@@ -248,7 +250,7 @@ API.enviarAcao = async function(a){
     p_tipo: a.tipo, p_id: reg.id, p_acao: a.acao, p_coluna: a.col || "",
     p_antes: a.antes, p_depois: a.depois,
     p_tarefa: { etapa_antiga: t.etapa_antiga, etapa_nova: t.etapa_nova, obs: t.obs || "", repeticao: t.repeticao,
-                agendamento: t.agendamento || "", anexos, checklist: t.checklist || null, campos: t.campos || null, assinatura: t.assinatura || null, laudo: a.laudo || null }
+                agendamento: t.agendamento || "", responsavel: t.responsavel || (t.registrado_por ? t.autor : null), anexos, checklist: t.checklist || null, campos: t.campos || null, assinatura: t.assinatura || null, laudo: a.laudo || null }
   });
   if(error) throw error;
   const srv = normTarefa(data.tarefa);

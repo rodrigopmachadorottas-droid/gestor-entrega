@@ -1,5 +1,5 @@
 /* ================= CONFIRMAÇÃO DE AÇÃO ================= */
-const ACAO_IC={vistoriar:IC.edit,aprovar:IC.check,aprovarDireto:IC.check,liberar:IC.arrow,finalizar:IC.arrow,corrigir:IC.arrow,cancelar:IC.undo,agendar:IC.calendar};
+const ACAO_IC={iniciar:IC.arrow,entregar:IC.check,vistoriar:IC.edit,aprovar:IC.check,aprovarDireto:IC.check,liberar:IC.arrow,finalizar:IC.arrow,corrigir:IC.arrow,cancelar:IC.undo,agendar:IC.calendar};
 function tituloAcao(a,s,ctx){
   const t=s.titulo;
   if(a==="liberar") return ctx==="ac"?"Liberar local para vistoria Qualidade":`Liberar ${t}`;
@@ -10,6 +10,9 @@ function tituloAcao(a,s,ctx){
   if(a==="corrigir") return `Pendências corrigidas · ${t}`;
   if(a==="finalizar") return "Finalizar unidade";
   if(a==="aprovarDireto") return "Aprovar direto para agendamento";
+  if(a==="iniciar") return "Iniciar vistoria com o cliente";
+  if(a==="entregar") return "Entregar chaves";
+  if(a==="aprovar"&&s.key==="negociacao") return "Aprovar negociação financeira";
   if(a==="agendar") return "Agendar vistoria do síndico";
   return t;
 }
@@ -24,7 +27,16 @@ function abrirConf(ctx,a,k){
   if(a==="vistoriar"){ const c=def.find(x=>x.tipo==="checklist"); if(c){ const r=itensVistoria(c,ctx,item,s.col); f.ckIt={[c.id]:r.itens}; f.ckRevis=r.revis; } }
   // correção de etapa com checklist: mostra os itens reprovados e pede a foto de cada correção
   if(a==="corrigir"&&ehVistoria(ctx,s.key)){ const base=ultimaReprova(ctx,item,s.col); if(base) def=[{id:"ckcorr",tipo:"ckcorr",rotulo:"Itens reprovados",obrig:true,base,fotoCor:ckFotoCor(ckDaEtapa(ctx,s.key))},...def]; }
-  S.conf={ctx,a,col:s.col,k,label:ac.l,kind:ac.k,titulo:tituloAcao(a,s,ctx),
+  // obra em que o RC registra a vistoria do cliente
+  let resp=null;
+  if(isU&&s.key==="rep_vistoria_cliente"&&OBRA().config.rcVistoria){
+    if(a==="iniciar"){ const R=responsaveisObra(); if(!R.length){ toast("Aviso","Nenhum responsável cadastrado nesta obra","O admin cadastra em Obra > Configurações Gerais."); return; }
+      def=[{id:"resp",tipo:"lista",rotulo:"Quem da obra vai fazer a vistoria",obrig:true,opcoes:R.map(l=>nomeUsuario(l)),outros:false},...def]; }
+    else if(a==="vistoriar"||a==="aprovar"||a==="reprovar"){ const ini=inicioVistCli(item); if(ini){ resp=ini.responsavel||null;
+      // a pergunta do engenheiro já foi feita no Iniciar
+      if((ini.campos||[]).some(x=>/engenheiro/i.test(x.r))) def=def.filter(c=>!(c.tipo==="simnao"&&c.laudo)); } }
+  }
+  S.conf={ctx,a,col:s.col,k,label:ac.l,kind:ac.k,titulo:tituloAcao(a,s,ctx),resp,
     sub:isU?`${nivel1Nome(item)} · ${item.unidade}`:item.descricao,
     cliente:isU&&item.id_cliente?tituloCase((clienteById(item.id_cliente)||{}).nome||""):"",
     def, f};
@@ -72,8 +84,16 @@ function confirmarAcao(dec){
   const C=S.conf, acao=C.a==="vistoriar"?dec:C.a; if(!acao) return;
   const erro=validarCampos(C.def,C.f,acao);
   if(erro){ toast("Erro",erro); return; }
+  // aprovar a negociação = liberar o financeiro com o motivo (a etapa vai para Entrega das Chaves)
+  if(C.col==="negociacao"){ const x=DB.unidades.find(u=>u.id===S.popup.id), mot=String(C.f.v.motivo||"").trim();
+    S.conf=null; S.carregando="Salvando..."; render();
+    return API.salvarFinanceiro([{id:x.id,status:"Liberado",motivo:mot}]).then(()=>toast("Sucesso",`Negociação aprovada: ${x.unidade}`,`Unidade passou para ${ETAPA[x.sub_etapa].n}`))
+      .catch(e=>toast("Erro","Não foi possível salvar",msgErro(e))).finally(()=>{ S.carregando=""; }); }
   const o={autor:S.user,...coletarCampos(C.def,C.f)};
   if(o.agendamento==null) o.agendamento="";
+  if(C.a==="iniciar"){ const R=responsaveisObra(), nm=C.f.v.resp; o.responsavel=R.find(l=>nomeUsuario(l)===nm)||"";
+    if(!o.responsavel){ toast("Erro","Selecione quem vai fazer a vistoria"); return; } if(o.campos) o.campos=o.campos.filter(x=>x.r!=="Quem da obra vai fazer a vistoria"); }
+  else if(C.resp) o.responsavel=C.resp;
   const rot=C.a==="vistoriar"?(acao==="aprovar"?"Vistoria aprovada":"Vistoria reprovada"):C.label;
   if(C.ctx==="und"){ const x=DB.unidades.find(u=>u.id===S.popup.id), antes=x.sub_etapa; executarAcao(x,acao,C.col,o);
     toast("Sucesso",`${rot}: ${x.unidade}`, x.sub_etapa!==antes?`Unidade passou para ${ETAPA[x.sub_etapa].n}`:""); }

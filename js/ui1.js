@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.30";
+const VERSAO="v2.1.31";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -175,19 +175,22 @@ function ordenarUnidades(arr){ return arr.sort((a,b)=>nivel1Nome(a).localeCompar
 function blocosObra(){ return DB.locais.filter(l=>l.id_obra===S.obraId).map(l=>l.nivel1).sort(); }
 function colunasUnidades(){
   const u=ME(), cfg=OBRA().config, f=S.fil, C=[];
-  if(f.extras){ C.push({h:"Fase",v:x=>FASES[(ETAPA[x.sub_etapa]||{}).f]||"",plain:1}); C.push({h:"Etapa",v:x=>(ETAPA[x.sub_etapa]||{}).n||"",plain:1}); C.push({h:"Cliente",v:x=>{const c=clienteById(x.id_cliente); return c?tituloCase(c.nome):"-";},plain:1,l:1}); }
+  if(f.extras){ C.push({h:"Fase",v:x=>FASES[(ETAPA[x.sub_etapa]||{}).f]||"",plain:1}); C.push({h:"Etapa",v:x=>(ETAPA[x.sub_etapa]||{}).n||"",plain:1}); C.push({h:"Cliente",v:x=>{const c=clienteById(x.id_cliente); return c?tituloCase(c.nome):"-";},plain:1,l:1}); C.push({h:"Análise Financeira",k:"financeiro",v:x=>finStatus(x)}); }
   if(f.f1){ cfg.testes.forEach(k=>{const te=TESTES.find(t=>t.k===k); C.push({h:te.nome,col:te.col,k:te.col,v:x=>x[te.col],teste:1});});
     if(can(u,"admin","obra","qualidade")) C.push({h:"Finalizando Unidade",k:"finalizando",v:x=>x.sub_etapa===3?"Pendente":x.sub_etapa>=4?"Concluído":""}); }
   if(f.f2){ C.push({h:"Vistoria Qualidade",k:"rep_vistoria_at",v:x=>x.rep_vistoria_at});
     if(cfg.previa) C.push({h:"Vistoria Prévia",k:"rep_vistoria_previa",v:x=>x.rep_vistoria_previa});
-    C.push({h:"Agendamento RC",k:"agendamento",v:x=>x.agendamento}); C.push({h:"Vistoria Cliente",k:"rep_vistoria_cliente",v:x=>x.rep_vistoria_cliente}); }
-  if(f.f3){ C.push({h:"Análise Financeira",v:x=>x.sub_etapa>=8?x.financeiro_status||"Pendente":""}); C.push({h:"Entrega Chaves",v:x=>x.sub_etapa===10?"Pendente":x.sub_etapa===11?"Concluído":""}); }
+    C.push({h:"Agendamento RC",k:"agendamento",v:x=>x.agendamento}); C.push({h:"Vistoria Cliente",k:"rep_vistoria_cliente",v:x=>statusVistCli(x)}); }
+  if(f.f3){ const neg=new Set(DB.tarefas.filter(t=>t.etapa_nova===9).map(t=>t.id_unidade));
+    // Negociação: N/A (cinza) quando a unidade passou direto (financeiro liberado)
+    C.push({h:"Negociação Financeira",k:"negociacao",v:x=>x.sub_etapa===9?"Pendente":x.sub_etapa>=10?(neg.has(x.id)?"Concluído":"N/A"):""});
+    C.push({h:"Entrega Chaves",k:"entrega",v:x=>x.sub_etapa===10?"Pendente":x.sub_etapa===11?"Concluído":""}); }
   return C;
 }
 function celulaUnd(x,c){
   const v=c.v(x)||""; if(c.plain) return `<td class="${c.l?"l":""}">${esc(v)}</td>`;
   const lc=S.lote.on?loteCelula(x,c,v):null; if(lc) return lc;
-  return `<td class="c-st ${stClass(v)}${S.lote.on?" lote-off":""}">${esc(v)}</td>`;
+  return `<td class="c-st ${v==="N/A"?"na-cel":stClass(v)}${S.lote.on?" lote-off":""}">${esc(v)}</td>`;
 }
 const nomePav=x=>nivel2Nome(x)||"Sem pavimento";
 // HALL não tem fluxo: uma célula só, cinza, no lugar das etapas
@@ -215,7 +218,7 @@ function telaUnidades(){
     // linha mais grossa quando muda o bloco/quadra (nb) ou o pavimento (np)
     const div=(x,i)=>{ if(!i) return ""; const p=us[i-1]; return nivel1Nome(p)!==nivel1Nome(x)?"nb":(!casa&&p.nivel_2!==x.nivel_2?"np":""); };
     body=`<div class="tablewrap"><table class="grid ${casa?"casa":""}"><thead><tr><th class="${fz[0]}">${casa?"Quadra":"Bloco"}</th>${casa?"":`<th class="${fz[1]}">Pav</th>`}<th class="${fz[2]}">${casa?"Casa":"Und"}</th>${C.map(c=>`<th>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>
-    ${us.map((x,i)=>`<tr class="${div(x,i)}${ehHall(x)?" hall":""}" ${ehHall(x)?"":`data-act="${S.lote.on?"":"abrirund"}" data-id="${x.id}"`}><td class="${fz[0]}">${esc(nivel1Nome(x).replace(/^(Bloco|Quadra) /,""))}</td>${casa?"":`<td class="${fz[1]}">${esc(nivel2Nome(x).replace(" Pavimento",""))}</td>`}<td class="${fz[2]}"><b>${esc(x.unidade.replace(/^(AP|CASA) /,""))}</b></td>
+    ${us.map((x,i)=>`<tr class="${div(x,i)}${ehHall(x)?" hall":""}${finStatus(x)==="Bloqueado"?" fbloq":""}" ${ehHall(x)?"":`data-act="${S.lote.on?"":"abrirund"}" data-id="${x.id}"`}><td class="${fz[0]}">${esc(nivel1Nome(x).replace(/^(Bloco|Quadra) /,""))}</td>${casa?"":`<td class="${fz[1]}">${esc(nivel2Nome(x).replace(" Pavimento",""))}</td>`}<td class="${fz[2]}"><b>${esc(x.unidade.replace(/^(AP|CASA) /,""))}</b></td>
       ${celulasOuHall(x,C)}</tr>`).join("")}
   </tbody></table></div>`;
   }
@@ -232,7 +235,7 @@ function hierAberto(k,busca){ const H=S.hier||(S.hier={}); return k in H?H[k]:!!
 function hierUnidades(us,C,casa,busca){
   const blocos=[...new Set(us.map(nivel1Nome))];
   const tabela=L=>`<div class="tablewrap"><table class="grid hgrid"><thead><tr><th class="fz fz1 fzl">${casa?"Casa":"Und"}</th>${C.map(c=>`<th>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>
-    ${L.map(x=>`<tr class="${ehHall(x)?"hall":""}" ${ehHall(x)?"":`data-act="${S.lote.on?"":"abrirund"}" data-id="${x.id}"`}><td class="fz fz1 fzl"><b>${esc(x.unidade.replace(/^(AP|CASA) /,""))}</b></td>${celulasOuHall(x,C)}</tr>`).join("")}</tbody></table></div>`;
+    ${L.map(x=>`<tr class="${ehHall(x)?"hall":""}${finStatus(x)==="Bloqueado"?" fbloq":""}" ${ehHall(x)?"":`data-act="${S.lote.on?"":"abrirund"}" data-id="${x.id}"`}><td class="fz fz1 fzl"><b>${esc(x.unidade.replace(/^(AP|CASA) /,""))}</b></td>${celulasOuHall(x,C)}</tr>`).join("")}</tbody></table></div>`;
   const cab=(k,cls,titulo,sub,L)=>{ const ab=hierAberto(k,busca);
     return `<button class="${cls}" data-act="hiertog" data-k="${esc(k)}" aria-expanded="${ab}"><span class="hchev ${ab?"on":""}">${IC.chevD}</span><span class="ht"><b>${esc(titulo)}</b><span class="small muted">${sub}</span></span></button>`; };
   const html=blocos.map(b=>{ const Lb=us.filter(x=>nivel1Nome(x)===b), kb="b:"+b, abB=hierAberto(kb,busca);

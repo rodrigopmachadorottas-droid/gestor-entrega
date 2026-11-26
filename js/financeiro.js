@@ -34,7 +34,7 @@ function telaFinanceiro(){
       ${mud ? `<span class="spacer"></span><button class="btn sm ghost" data-act="findesfazer">Desfazer alterações</button>` : ""}</div>
     ${lista.length ? `<div class="panel fin-tab"><table class="list"><thead><tr><th>Bloco</th><th>Unidade</th><th>Cliente</th><th>Status</th><th>Motivo</th></tr></thead><tbody>${lista.map(linha).join("")}</tbody></table></div>`
       : `<div class="panel empty"><b>Nenhuma unidade</b><span>Mude o filtro ou a busca.</span></div>`}
-    <span class="small muted">Unidade com cliente começa como Pendente. Liberado e Bloqueado precisam de motivo. As alterações só valem depois de Salvar.</span></main>${F.imp ? popupFinImp() : ""}`;
+    <span class="small muted">Unidade com cliente começa como Pendente. Liberado e Bloqueado precisam de motivo. As alterações só valem depois de Salvar. Unidade com a vistoria do cliente aprovada muda de etapa junto: Liberado vai para Entrega das Chaves, Bloqueado para Negociação Financeira e Pendente fica na Análise Financeira.</span></main>${F.imp ? popupFinImp() : ""}`;
 }
 
 /* ---------- importação ---------- */
@@ -97,14 +97,15 @@ async function baixarModeloFin(){
 /* ---------- gravar ---------- */
 API.salvarFinanceiro = async function(itens){
   if(MODO_DEMO){
-    itens.forEach(it => { const x = DB.unidades.find(u => u.id === it.id); x.financeiro_status = it.status; x.financeiro_motivo = it.status === "Pendente" ? "" : it.motivo;
-      DB.tarefas.push({ id:nextId("tarefas"), id_obra:x.id_obra, id_unidade:x.id, acao:"financeiro", etapa_antiga:x.sub_etapa, etapa_nova:x.sub_etapa, obs:it.status + (x.financeiro_motivo ? " · " + x.financeiro_motivo : ""), repeticao:null, coluna:"financeiro", autor:S.user, data:new Date().toISOString(), agendamento:"" }); });
+    itens.forEach(it => { const x = DB.unidades.find(u => u.id === it.id), old = x.sub_etapa; x.financeiro_status = it.status; x.financeiro_motivo = it.status === "Pendente" ? "" : it.motivo;
+      if([8, 9, 10].includes(old)) x.sub_etapa = etapaPorFin(it.status);   // depois da vistoria do cliente o financeiro move a etapa
+      DB.tarefas.push({ id:nextId("tarefas"), id_obra:x.id_obra, id_unidade:x.id, acao:"financeiro", etapa_antiga:old, etapa_nova:x.sub_etapa, obs:it.status + (x.financeiro_motivo ? " · " + x.financeiro_motivo : ""), repeticao:null, coluna:"financeiro", autor:S.user, data:new Date().toISOString(), agendamento:"" }); });
     salvarLocal(); return;
   }
   for(let i = 0; i < itens.length; i += 500){
     const { data, error } = await sb.rpc("salvar_financeiro", { p_itens:itens.slice(i, i + 500) });
     if(error) throw error;
-    (data || []).forEach(r => { const x = DB.unidades.find(u => u.id === r.linha.id); if(x){ x.financeiro_status = r.linha.financeiro_status; x.financeiro_motivo = r.linha.financeiro_motivo; } DB.tarefas.push(normTarefa(r.tarefa)); });
+    (data || []).forEach(r => { const x = DB.unidades.find(u => u.id === r.linha.id); if(x){ x.financeiro_status = r.linha.financeiro_status; x.financeiro_motivo = r.linha.financeiro_motivo; if(r.linha.sub_etapa != null) x.sub_etapa = r.linha.sub_etapa; } DB.tarefas.push(normTarefa(r.tarefa)); });
   }
 };
 async function salvarFin(){
