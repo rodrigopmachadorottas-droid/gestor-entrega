@@ -36,7 +36,7 @@ const todasAcoesCfg = () => [...grupoAcoes(), ...grupoAcoesAC()];
 function camposVigentes(key){
   if(!S.pcfg) return camposDe(key);
   const r = rascCampos(key); if(r) return r;
-  return camposPadrao(key);
+  return camposBase(key);
 }
 // etapa com checklist: Aprovar/Reprovar viram "Vistoriar"
 function grupoVist(g){
@@ -85,7 +85,14 @@ function camposPadrao(key){
   if(a === "vistoriar") return [];   // sem checklist = etapa normal (Aprovar/Reprovar)
   return [obs()];
 }
-const cfgPopups = () => (DB.config && DB.config.popups) || {};
+// configuração geral (todas as obras) + a da obra aberta, que vale por cima (por ação)
+const cfgPopupsGeral = () => (DB.config && DB.config.popups) || {};
+const cfgPopupsObra = o => { o = o === undefined ? (S.obraId && obraById(S.obraId)) : o; return (o && o.config && o.config.popups) || {}; };
+function cfgPopups(){ const G = cfgPopupsGeral(), O = cfgPopupsObra(); if(!Object.keys(O).length) return G; const R = { ...G }; Object.entries(O).forEach(([k, v]) => { R[k] = { ...(G[k] || {}), ...v }; }); return R; }
+// no editor: o que vale quando a ação não tem configuração própria (por obra: a geral; geral: a de fábrica)
+function camposBase(key){ if(!S.pcfg || !S.pcfg.obra) return camposPadrao(key); const G = cfgPopupsGeral(), c = G[key]; if(c && Array.isArray(c.campos)) return c.campos;
+  if(key.endsWith(":vistoriar")){ const ap = G[key.replace(/vistoriar$/, "aprovar")]; if(ap && Array.isArray(ap.campos) && ap.campos.some(x => x.tipo === "checklist")) return ap.campos; }
+  return camposPadrao(key); }
 const camposDe = key => { const C = cfgPopups(), c = C[key]; if(c && Array.isArray(c.campos)) return c.campos;
   // configuração antiga: o checklist ficava em "Aprovar"
   if(key.endsWith(":vistoriar")){ const ap = C[key.replace(/vistoriar$/, "aprovar")]; if(ap && Array.isArray(ap.campos) && ap.campos.some(x => x.tipo === "checklist")) return ap.campos; }
@@ -186,21 +193,21 @@ function camposResumo(L){ return L && L.length ? `<div class="obs cf-res">${L.ma
 /* =====================================================================
    TELA DO ADMIN: Popups de ação
    ===================================================================== */
-function abrirPopupsCfg(){
+function abrirPopupsCfg(obraId){
   const G = grupoAcoes();
-  const rasc = JSON.parse(JSON.stringify(cfgPopups()));
+  const rasc = JSON.parse(JSON.stringify(obraId ? cfgPopupsObra(obraById(obraId)) : cfgPopupsGeral()));
   // configuração antiga: checklist em Aprovar/Reprovar → passa para Vistoriar (itens com categoria)
   Object.keys(rasc).forEach(k => { const m = /^(.+):(aprovar|reprovar)$/.exec(k), r = rasc[k];
     if(!m || !r || !Array.isArray(r.campos) || !r.campos.some(c => c.tipo === "checklist")) return;
     if(m[2] === "aprovar" && !rasc[m[1] + ":vistoriar"]) rasc[m[1] + ":vistoriar"] = { campos:r.campos };
     r.campos = r.campos.filter(c => c.tipo !== "checklist" && c.tipo !== "assinatura"); if(!r.campos.length) r.campos = [{ id:"obs", tipo:"obs", rotulo:"Observações", obrig:false }]; });
   Object.values(rasc).forEach(r => (r && r.campos || []).forEach(c => { if(c.tipo === "checklist"){ c.itens = ckItens(c); delete c.ckops; } }));
-  S.pcfg = { aba:"und", sel:`${G[0].k}:${G[0].acoes[0][0]}`, rasc, sujo:false, add:false, abertos:{ [G[0].k]:true } };
+  S.pcfg = { obra:obraId || null, aba:"und", sel:`${G[0].k}:${G[0].acoes[0][0]}`, rasc, sujo:false, add:false, abertos:{ [G[0].k]:true } };
   S.adminPanel = false; S.voltarPcfg = S.obraId ? S.screen : "home"; S.screen = "popups"; S.nav = false; S.popup = null;
 }
 const rascCampos = key => { const r = S.pcfg.rasc[key]; return r && Array.isArray(r.campos) ? r.campos : null; };
 function camposEdit(key){ // garante uma cópia editável no rascunho
-  if(!rascCampos(key)) S.pcfg.rasc[key] = { campos:JSON.parse(JSON.stringify(camposPadrao(key))) };
+  if(!rascCampos(key)) S.pcfg.rasc[key] = { ...(S.pcfg.rasc[key] || {}), campos:JSON.parse(JSON.stringify(camposBase(key))) };
   return S.pcfg.rasc[key].campos;
 }
 const ehPadrao = key => !rascCampos(key);
@@ -208,9 +215,9 @@ function nomeAcaoCfg(key){ const i = key.lastIndexOf(":"), sec = key.slice(0, i)
   return { etapa:g ? g.nome : sec, acao:ac ? ac[1] : a, area:key.startsWith("ac:") }; }
 
 function telaPopups(){
-  const P = S.pcfg, G = P.aba === "ac" ? grupoAcoesAC() : grupoAcoes(), key = P.sel, def = rascCampos(key) || camposPadrao(key), nm = nomeAcaoCfg(key);
-  const head = `<header class="topbar"><button class="iconbtn" data-act="pcfgvoltar" aria-label="Voltar">${IC.back}</button><h1>Configurar campos das etapas</h1>
-    <button class="tb-btn" data-act="pcfgsalvar" ${P.sujo ? "" : "disabled"} title="Salvar para todas as obras">${IC.check}<span>Salvar alterações</span></button></header><div class="topspace"></div>`;
+  const P = S.pcfg, G = P.aba === "ac" ? grupoAcoesAC() : grupoAcoes(), key = P.sel, def = rascCampos(key) || camposBase(key), nm = nomeAcaoCfg(key), ob = P.obra && obraById(P.obra);
+  const head = `<header class="topbar"><button class="iconbtn" data-act="pcfgvoltar" aria-label="Voltar">${IC.back}</button><h1>${ob ? `Campos das etapas · ${esc(ob.nome)}` : "Configurar campos das etapas"}</h1>
+    <button class="tb-btn" data-act="pcfgsalvar" ${P.sujo ? "" : "disabled"} title="${ob ? "Salvar só para esta obra" : "Salvar para todas as obras"}">${IC.check}<span>Salvar alterações</span></button></header><div class="topspace"></div>`;
   const lista = G.map(g => { const ab = P.abertos[g.k] || key.startsWith(g.k + ":");
     return `<div class="pc-grp"><button class="pc-gh" data-act="pcfggrp" data-k="${g.k}" aria-expanded="${ab}"><span class="hchev ${ab ? "on" : ""}">${IC.chevD}</span>${esc(g.nome)}</button>
       ${ab ? g.acoes.map(([a, t]) => { const k = `${g.k}:${a}`; return `<button class="pc-it ${k === key ? "on" : ""}" data-act="pcfgsel" data-k="${k}">${esc(t)}${ehPadrao(k) ? "" : `<i class="pc-mod" title="Personalizado"></i>`}</button>`; }).join("") : ""}</div>`; }).join("");
@@ -220,9 +227,9 @@ function telaPopups(){
   if(!P.prev) P.prev = formVazio();
   return head + `<main class="screen pcfg">
     <aside class="panel pc-side" id="pc-side" data-keep-scroll><div class="seg loc-abas" role="tablist"><button class="${P.aba !== "ac" ? "on" : ""}" role="tab" aria-selected="${P.aba !== "ac"}" data-act="pcfgaba" data-v="und">Unidades</button><button class="${P.aba === "ac" ? "on" : ""}" role="tab" aria-selected="${P.aba === "ac"}" data-act="pcfgaba" data-v="ac">Áreas comuns</button></div>
-      <p class="small muted" style="margin:8px 0">Vale para todas as obras. Escolha a ação para editar os campos do popup.</p>${lista}</aside>
+      <p class="small muted" style="margin:8px 0">${ob ? `Só para a obra ${esc(ob.nome)}. Ação sem configuração própria usa o padrão geral; as com bolinha laranja são desta obra.` : `Vale para todas as obras (a obra pode ter a sua própria: Obra > Configurações Gerais).${(() => { const L = DB.obras.filter(o => Object.keys(cfgPopupsObra(o)).length).map(o => o.nome); return L.length ? ` Com configuração própria: ${esc(L.join(", "))}.` : ""; })()}`} Escolha a ação para editar os campos do popup.</p>${lista}</aside>
     <section class="pc-main"><div class="panel pc-ed" id="pc-ed"><div class="row"><div><div class="small muted">${esc(nm.etapa)}</div><h2 class="h2" style="margin:0">${esc(nm.acao)}</h2></div><span class="spacer"></span>
-        ${ehPadrao(key) ? `<span class="pill s-neutral">Padrão</span>` : `<button class="btn sm ghost" data-act="pcfgpadrao">Voltar ao padrão</button>`}</div>
+        ${ehPadrao(key) ? `<span class="pill s-neutral">${ob ? "Usa o padrão geral" : "Padrão"}</span>` : `<button class="btn sm ghost" data-act="pcfgpadrao">${ob ? "Usar o padrão geral" : "Voltar ao padrão"}</button>`}</div>
       ${vistCfgHTML(key)}${loteCfgHTML(key, def)}<div class="pc-cards">${cards}</div>
       <div class="dd-wrap" style="align-self:flex-start"><button class="btn primary sm btn-ic" data-act="pcfgadd">${IC.plus}Adicionar campo</button>${addMenu}</div></div>
     <div class="panel pc-prev"><b class="small muted">Pré-visualização</b><div class="pc-box"><div class="mhead"><div class="t"><b class="conf-t">${esc(nm.acao)} · ${esc(nm.etapa)}</b><div class="small muted">${nm.area ? "Salão de Festas" : "Bloco A · AP 101"}</div></div></div>
@@ -278,6 +285,7 @@ function campoEditor(c, i, n){
 /* ---------- ações (cliques) ---------- */
 Object.assign(ACOES_EXTRA, {
   popupscfg(){ if(!can(userByLogin(REAL_USER), "admin")) return; abrirPopupsCfg(); },
+  popupscfgobra(){ if(!can(userByLogin(REAL_USER), "admin") || !S.obraId) return; S.loc.cfgAberta = false; abrirPopupsCfg(S.obraId); },
   pcfgvoltar(){ if(S.pcfg && S.pcfg.sujo && !S.pcfg.sair){ S.pcfg.sair = true; toast("Aviso", "Há alterações não salvas", "Toque em voltar de novo para sair sem salvar."); return; } S.pcfg = null; S.screen = S.obraId ? (S.voltarPcfg || "unidades") : "home"; },
   pcfggrp(el){ const k = el.dataset.k; S.pcfg.abertos[k] = el.getAttribute("aria-expanded") !== "true"; },
   pcfgaba(el){ const P = S.pcfg; if(P.aba === el.dataset.v) return; P.aba = el.dataset.v; const G = P.aba === "ac" ? grupoAcoesAC() : grupoAcoes(); P.sel = `${G[0].k}:${G[0].acoes[0][0]}`; P.abertos[G[0].k] = true; P.add = false; P.prev = formVazio(); },
@@ -304,6 +312,9 @@ Object.assign(ACOES_EXTRA, {
       if((v.campos || []).filter(c => c.tipo === "lista" && c.principal).length > 1) return `${n.etapa} · ${n.acao}: só uma lista pode ser o texto principal`;
       return null; }).find(Boolean);
     if(erro){ toast("Erro", "Corrija antes de salvar", erro); return; }
+    if(S.pcfg.obra){ const o = obraById(S.pcfg.obra), limpo = Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(R))).filter(([, v]) => v && (Array.isArray(v.campos) || typeof v.lote === "boolean")));
+      o.config = { ...o.config, popups:limpo }; if(!Object.keys(limpo).length) delete o.config.popups; saveDB(); S.pcfg.sujo = false; S.pcfg.sair = false;
+      toast("Sucesso", "Campos salvos para esta obra", Object.keys(limpo).length ? `${Object.keys(limpo).length} ação(ões) com configuração própria; o resto usa o padrão geral.` : "A obra voltou a usar só o padrão geral."); return; }
     S.carregando = "Salvando..."; render();
     try{ await API.salvarConfig("popups", JSON.parse(JSON.stringify(R))); S.pcfg.sujo = false; S.pcfg.sair = false; toast("Sucesso", "Popups salvos", "Valem para todas as obras a partir de agora."); }
     catch(e){ toast("Erro", "Não foi possível salvar", msgErro(e)); }
@@ -343,7 +354,7 @@ INPUT_EXTRA.push(t => {
 function atualizarPrevPcfg(){
   const b = document.querySelector("[data-act=pcfgsalvar]"); if(b) b.disabled = false;
   const box = document.getElementById("pc-prev-body"); if(!box) return;
-  const def = rascCampos(S.pcfg.sel) || camposPadrao(S.pcfg.sel);
+  const def = rascCampos(S.pcfg.sel) || camposBase(S.pcfg.sel);
   box.innerHTML = prevHTML(def);
 }
 const prevHTML = def => camposHTML(def, S.pcfg.prev || formVazio(), "prev").replace(/data-act="[^"]*"/g, "").replace(/ id="(sig|conf-file|cf-[^"]*)"/g, "") || `<span class="small muted">Sem campos: a ação acontece direto, sem este popup.</span>`;

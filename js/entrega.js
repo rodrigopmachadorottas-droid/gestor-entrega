@@ -136,16 +136,19 @@ function ecMapa(D, pdf){
 
 /* ---------- tela ---------- */
 const EC_FILTROS = [["todas", "Todas"], ["Aprovado", "Aprovadas"], ["Reprovado", "Reprovadas"], ["pend", "Pendentes"], ["Ausente", "Ausentes"]];
-function indEntregaCliente(){
-  const D = ecDados(), I = S.ind, hoje = isoData(new Date()), ontem = isoData(new Date(Date.now() - 864e5));
+// período no filtro do cabeçalho (gaveta dos indicadores)
+function ecFiltroPeriodo(){
+  const [ini, fim] = ecPeriodo(), hoje = isoData(new Date()), ontem = isoData(new Date(Date.now() - 864e5));
   const d7 = isoData(new Date(Date.now() - 6 * 864e5)), m1 = isoData(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const at = (a, b) => D.ini === a && D.fim === b ? "on" : "";
-  const filtros = `<div class="ec-fil panel"><div class="ec-chips hor-cfgs"><button class="chip ${at(hoje, hoje)}" data-act="ecper" data-a="${hoje}" data-b="${hoje}">Hoje</button><button class="chip ${at(ontem, ontem)}" data-act="ecper" data-a="${ontem}" data-b="${ontem}">Ontem</button>
-      <button class="chip ${at(d7, hoje)}" data-act="ecper" data-a="${d7}" data-b="${hoje}">Últimos 7 dias</button><button class="chip ${at(m1, hoje)}" data-act="ecper" data-a="${m1}" data-b="${hoje}">Este mês</button><button class="chip ${at("", "")}" data-act="ecper" data-a="" data-b="">Tudo</button></div>
-    <div class="ec-datas"><label class="small" for="ec-ini">De</label><input type="date" class="inp" id="ec-ini" data-ind="ecIni" value="${esc(D.ini)}"><label class="small" for="ec-fim">até</label><input type="date" class="inp" id="ec-fim" data-ind="ecFim" value="${esc(D.fim)}" min="${esc(D.ini)}"></div>
-    <span class="spacer"></span><button class="btn sm ghost btn-ic" data-act="ecresumo" data-f="png" ${D.V.length ? "" : "disabled"}>${IC.download}Imagens A4</button><button class="btn sm primary btn-ic" data-act="ecresumo" data-f="pdf" ${D.V.length ? "" : "disabled"}>${IC.pdf}Resumo A4 (PDF)</button></div>`;
-  const titulo = `<h2 class="ec-titulo">${ecUmDia(D) ? `Entregas de ${esc(ecPeriodoTxt(D).replace(/^./, c => c.toLowerCase()))}` : `Entregas · ${esc(ecPeriodoTxt(D))}`}${I.fil.blocos.length ? ` <span class="muted small">· ${esc(I.fil.blocos.join(", "))}</span>` : ""}</h2>`;
-  if(!D.V.length) return filtros + titulo + `<div class="panel empty"><b>Nenhuma vistoria com cliente agendada no período</b><span>Mude o período ou os blocos no filtro.</span></div>`;
+  const at = (a, b) => ini === a && fim === b ? "on" : "";
+  return `<div class="fsec"><b class="flbl">Período</b><div class="ec-chips hor-cfgs"><button class="chip ${at(hoje, hoje)}" data-act="ecper" data-a="${hoje}" data-b="${hoje}">Hoje</button><button class="chip ${at(ontem, ontem)}" data-act="ecper" data-a="${ontem}" data-b="${ontem}">Ontem</button>
+      <button class="chip ${at(d7, hoje)}" data-act="ecper" data-a="${d7}" data-b="${hoje}">Últimos 7 dias</button><button class="chip ${at(m1, hoje)}" data-act="ecper" data-a="${m1}" data-b="${hoje}">Este mês</button><button class="chip ${at("", "")}" data-act="ecper" data-a="" data-b="">Todo o período</button></div>
+    <div class="field"><label for="ec-ini" class="small">Início</label><input type="date" class="inp" id="ec-ini" data-ind="ecIni" value="${esc(ini)}"></div><div class="field"><label for="ec-fim" class="small">Término</label><input type="date" class="inp" id="ec-fim" data-ind="ecFim" value="${esc(fim)}" min="${esc(ini)}"></div></div>`;
+}
+const ecTituloCab = () => { const [ini, fim] = ecPeriodo(); return `Vistorias com o cliente - ${ecPeriodoTxt({ ini, fim })}`; };
+function indEntregaCliente(){
+  const D = ecDados(), I = S.ind;
+  if(!D.V.length) return `<div class="panel empty"><b>Nenhuma vistoria com cliente agendada no período</b><span>Mude o período ou os blocos no filtro.</span></div>`;
   const fl = I.ecFiltro || "todas", noFil = v => fl === "todas" || (fl === "pend" ? v.st === "Pendente" || v.st === "Em andamento" : v.st === fl);
   const nF = k => D.V.filter(v => k === "todas" || (k === "pend" ? v.st === "Pendente" || v.st === "Em andamento" : v.st === k)).length;
   const lista = D.V.filter(noFil).map(v => `<tr><td class="tnum">${D.dias.length > 1 ? fmtData(v.d).slice(0, 5) + " " : ""}${esc(v.hora)}</td><td style="white-space:nowrap"><button class="linkbtn" data-act="abrirund" data-id="${v.u.id}">${esc(nivel1Nome(v.u))} · <b>${esc(v.u.unidade)}</b></button></td><td>${esc(v.cliente)}</td><td class="n">${v.n}ª</td>
@@ -153,7 +156,7 @@ function indEntregaCliente(){
     <td>${v.quem ? esc(nomeUsuario(v.quem)) : `<span class="muted">-</span>`}${v.reg ? `<span class="muted small"> · reg. ${esc(nomeUsuario(v.reg))}</span>` : ""}</td>
     <td>${EC_FEITAS.includes(v.st) ? (v.eng ? `Sim${v.engNome ? ` <span class="muted small">· ${esc(v.engNome)}</span>` : ""}` : "Não") : `<span class="muted">-</span>`}</td></tr>`).join("");
   const M = ecMapa(D);
-  return filtros + titulo + `<div class="ec">${ecCards(D)}
+  return `<div class="ec">${ecCards(D)}
     ${D.dias.length > 1 ? `<section class="panel ec-graf"><div class="row"><h2 class="h3" style="margin:0">Vistorias por dia</h2><span class="small muted">${esc(ecPeriodoTxt(D))}</span><span class="spacer"></span>${ecLegenda(EC_ST.map(e => e.k).filter(k => D.c[k]))}</div><div class="ec-svgwrap">${ecGraficoSVG(D)}</div></section>` : ""}
     <div class="ec-2"><section class="panel"><h2 class="h3">Vistorias com engenheiro</h2><p class="small muted ec-nota">Só as vistorias feitas ou em andamento (o cliente compareceu).</p><div style="overflow-x:auto">${ecTabEng(D)}</div></section>
       <section class="panel"><h2 class="h3">Por responsável</h2><p class="small muted ec-nota">Quem fez a vistoria (no RC registrando, o responsável escolhido).</p><div style="overflow-x:auto">${ecTabQuem(D)}</div></section></div>

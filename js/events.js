@@ -50,7 +50,7 @@ document.addEventListener("click",e=>{
     limparfil(){ S.fil=filtrosPadrao(ME()); },
     filbloco(){ const b=el.dataset.b, L=S.fil.blocos; S.fil.blocos=L.includes(b)?L.filter(x=>x!==b):[...L,b]; },
     indbloco(){ const b=el.dataset.b, L=S.ind.fil.blocos; S.ind.fil.blocos=L.includes(b)?L.filter(x=>x!==b):[...L,b]; },
-    indlimpar(){ S.ind.fil=filtrosPadrao(ME()); S.ind.ini=""; S.ind.fim=""; },
+    indlimpar(){ S.ind.fil=filtrosPadrao(ME()); S.ind.ini=""; S.ind.fim=""; S.ind.ecIni=""; S.ind.ecFim=""; },
     indgrp(){ const f=el.dataset.f; S.ind.fechado[f]=!S.ind.fechado[f]; },
     abrirund(){ const x=DB.unidades.find(u=>u.id===id); if(ehHall(x)){ toast("Aviso","O HALL não tem fluxo de etapas"); return; } S.popup={tipo:"und",id}; },
     abrirac(){ S.popup={tipo:"ac",id}; },
