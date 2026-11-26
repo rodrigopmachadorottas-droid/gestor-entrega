@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.40";
+const VERSAO="v2.1.41";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -124,7 +124,7 @@ function menuLateral(){
     <div class="sb-head"><button class="logo-btn" data-act="home" aria-label="Voltar para as obras"><img src="${isDark()?LOGOS.branca:LOGOS.preta}" alt="Gestor de Entrega"></button><button data-act="ir" data-to="versoes">${VERSAO}</button></div>
     <nav class="sb-nav">
       <div class="sb-sec">EXECUÇÃO</div>${it("unidades","key","Unidades")}${it("areas","hammer","Áreas Comuns",DB.areas.some(a=>a.id_obra===S.obraId))}
-      <div class="sb-sec">GESTÃO À VISTA</div>${it("indicadores","chart","Indicadores")}${it("agenda","calendar","Agenda",can(u,"admin","obra","qualidade","rc","visualizador"))}${itemLaudos()}
+      <div class="sb-sec">GESTÃO À VISTA</div>${it("indicadores","chart","Indicadores")}${it("agenda","calendar","Agenda",can(u,"admin","obra","qualidade","rc","visualizador"))}${itemLaudos()}${!MODO_DEMO&&(OFF.fila.length||OFF.offline)?`<button class="sb-item" data-act="offver">${IC.upload}Guardado no aparelho${OFF.fila.length?`<span class="sb-badge">${OFF.fila.length}</span>`:""}</button>`:""}
       ${cfg?`<div class="sb-sec">CONFIGURAÇÕES</div>${cfg}`:""}
     </nav>
     <div class="sb-foot">

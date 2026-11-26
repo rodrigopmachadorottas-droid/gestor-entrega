@@ -131,8 +131,10 @@ function offAviso(){
   if(MODO_DEMO || S.auth.tela) return "";
   const p = offPend().length, prob = OFF.fila.length - p;
   if(!OFF.offline && !OFF.fila.length) return "";
+  // tocar fecha o aviso (volta sozinho quando muda alguma coisa: entra item na fila, envia, dá problema)
+  const assin = `${OFF.offline}|${p}|${prob}|${OFF.enviando}`; if(OFF.fechado === assin) return "";
   const txt = OFF.offline ? `Sem internet${OFF.snapEm ? ` · dados de ${fmtDTL(new Date(OFF.snapEm))}` : ""}${p ? ` · ${p} aguardando envio` : ""}` : OFF.enviando ? `Enviando ${p} ação(ões)...` : p ? `${p} aguardando envio` : "";
-  return `<button class="off-aviso ${OFF.offline ? "off" : prob ? "prob" : ""}" data-act="offver">${OFF.enviando ? `<span class="spin" aria-hidden="true"></span>` : `<i class="off-dot"></i>`}<span>${esc(txt || "Fila do aparelho")}${prob ? ` · <b>${prob} com problema</b>` : ""}</span></button>`;
+  return `<button class="off-aviso ${OFF.offline ? "off" : prob ? "prob" : ""}" data-act="offfecharaviso" data-assin="${esc(assin)}" title="Toque para fechar. A lista fica no menu: Guardado no aparelho">${OFF.enviando ? `<span class="spin" aria-hidden="true"></span>` : `<i class="off-dot"></i>`}<span>${esc(txt || "Fila do aparelho")}${prob ? ` · <b>${prob} com problema</b>` : ""}</span><span class="off-x" aria-hidden="true">×</span></button>`;
 }
 function popupFila(){
   const L = OFF.fila, ic = { aguardando:"Aguardando envio", conflito:"Conflito", erro:"Erro" };
@@ -146,7 +148,8 @@ function popupFila(){
     <div class="mfoot"><span class="small muted">${OFF.snapEm ? `Dados do aparelho de ${fmtDTL(new Date(OFF.snapEm))}` : ""}</span><span class="spacer"></span><button class="btn primary btn-ic" data-act="offenviar" ${offPend().length && !OFF.enviando ? "" : "disabled"}>${IC.upload}Enviar agora</button></div></div></div>`;
 }
 Object.assign(ACOES_EXTRA, {
-  offver(){ OFF.ver = true; },
+  offver(){ OFF.ver = true; S.nav = false; },
+  offfecharaviso(el){ OFF.fechado = el.dataset.assin; },
   offfechar(){ OFF.ver = false; OFF.descartar = null; },
   offenviar(){ return offEnviar(true); },
   offtentar(el){ const it = OFF.fila.find(x => x.uid === el.dataset.uid); if(!it) return; it.estado = "aguardando"; it.erro = ""; offPersistir(); return offEnviar(true); },

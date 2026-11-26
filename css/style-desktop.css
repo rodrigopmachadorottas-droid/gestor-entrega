@@ -1442,3 +1442,6 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .off-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5.4px}
 .off-lista li{display:flex;flex-wrap:wrap;gap:5.4px 9px;align-items:center;justify-content:space-between;padding:7.2px 9px;border-radius:5.4px;background:var(--surface-2);border-left:3.6px solid #2E7EDF}
 .off-lista li.conflito,.off-lista li.erro{border-left-color:#C62828}
+.off-aviso .off-x{font-size:1.2rem;line-height:1;opacity:.85;margin-left:2px}
+/* celular/tablet: o desfoque atrás dos popups pisca preto quando a tela redesenha; sem desfoque fica estável */
+@media (max-width:860px),(hover:none){.scrim{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
