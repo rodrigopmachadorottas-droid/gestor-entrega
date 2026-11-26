@@ -50,7 +50,7 @@ function vistoriasCliente(){
   return out.sort((a, b) => a.d - b.d || nivel1Nome(a.u).localeCompare(nivel1Nome(b.u), undefined, { numeric:true }) || numUnd(a.u.unidade) - numUnd(b.u.unidade));
 }
 function ecDados(){
-  const [ini, fim] = ecPeriodo(), V = vistoriasCliente().filter(v => (!ini || v.iso >= ini) && (!fim || v.iso <= fim));
+  const [ini, fim] = ecPeriodo(), horas = ecHoras(), V = vistoriasCliente().filter(v => (!ini || v.iso >= ini) && (!fim || v.iso <= fim) && (!horas.length || horas.includes(v.hora)));
   const cnt = L => Object.fromEntries(EC_ST.map(s => [s.k, L.filter(v => v.st === s.k).length]));
   const dias = [...new Set(V.map(v => v.iso))].sort();
   const grupos = dias.map(iso => { const d = new Date(iso + "T00:00"); return { rot:`${pad(d.getDate())}/${pad(d.getMonth() + 1)}`, L:V.filter(v => v.iso === iso) }; });
@@ -143,9 +143,14 @@ function ecFiltroPeriodo(){
   const at = (a, b) => ini === a && fim === b ? "on" : "";
   return `<div class="fsec"><b class="flbl">Período</b><div class="ec-chips hor-cfgs"><button class="chip ${at(hoje, hoje)}" data-act="ecper" data-a="${hoje}" data-b="${hoje}">Hoje</button><button class="chip ${at(ontem, ontem)}" data-act="ecper" data-a="${ontem}" data-b="${ontem}">Ontem</button>
       <button class="chip ${at(d7, hoje)}" data-act="ecper" data-a="${d7}" data-b="${hoje}">Últimos 7 dias</button><button class="chip ${at(m1, hoje)}" data-act="ecper" data-a="${m1}" data-b="${hoje}">Este mês</button><button class="chip ${at("", "")}" data-act="ecper" data-a="" data-b="">Todo o período</button></div>
-    <div class="field"><label for="ec-ini" class="small">Início</label><input type="date" class="inp" id="ec-ini" data-ind="ecIni" value="${esc(ini)}"></div><div class="field"><label for="ec-fim" class="small">Término</label><input type="date" class="inp" id="ec-fim" data-ind="ecFim" value="${esc(fim)}" min="${esc(ini)}"></div></div>`;
+    <div class="field"><label for="ec-ini" class="small">Início</label><input type="date" class="inp" id="ec-ini" data-ind="ecIni" value="${esc(ini)}"></div><div class="field"><label for="ec-fim" class="small">Término</label><input type="date" class="inp" id="ec-fim" data-ind="ecFim" value="${esc(fim)}" min="${esc(ini)}"></div></div>
+    ${ini && ini === fim ? (() => { const hs = [...new Set(vistoriasCliente().filter(v => v.iso === ini).map(v => v.hora))].sort(), sel = ecHoras();
+      return `<hr><div class="fsec"><b class="flbl">Horário</b>${hs.length ? `<div class="ec-chips hor-cfgs">${hs.map(h => { const n = vistoriasCliente().filter(v => v.iso === ini && v.hora === h).length; return `<button class="chip ${sel.includes(h) ? "on" : ""}" data-act="echora" data-v="${h}">${h} <b class="tnum">${n}</b></button>`; }).join("")}</div>${sel.length ? `<button class="linkbtn small" data-act="echora" data-v="">Todos os horários</button>` : `<span class="small muted">Toque em um ou mais horários para ver só eles.</span>`}` : `<span class="small muted">Nenhuma vistoria agendada neste dia.</span>`}</div>`; })() : ""}`;
 }
-const ecTituloCab = () => { const [ini, fim] = ecPeriodo(); return `Vistorias com o cliente - ${ecPeriodoTxt({ ini, fim })}`; };
+// filtro por horário: só quando o período é um dia
+const ecHoras = () => { const [ini, fim] = ecPeriodo(); return ini && ini === fim ? (S.ind.ecHoras || []) : []; };
+const ecHorasTxt = () => { const h = ecHoras(); return h.length ? ` · ${h.slice().sort().join(", ")}` : ""; };
+const ecTituloCab = () => { const [ini, fim] = ecPeriodo(); return `Vistorias com o cliente - ${ecPeriodoTxt({ ini, fim })}${ecHorasTxt()}`; };
 function indEntregaCliente(){
   const D = ecDados(), I = S.ind;
   if(!D.V.length) return `<div class="panel empty"><b>Nenhuma vistoria com cliente agendada no período</b><span>Mude o período ou os blocos no filtro.</span></div>`;
@@ -167,7 +172,7 @@ function indEntregaCliente(){
 
 /* ---------- resumo A4 (em pé): página 1 resumo, página 2 unidades ---------- */
 function ecCabA4(D, sub){
-  return `<header class="a4-h"><img src="${LOGOS.preta}" alt=""><div><b>${ecUmDia(D) ? `Entregas de ${esc(ecPeriodoTxt(D).replace(/^./, c => c.toLowerCase()))}` : `Entregas · ${esc(ecPeriodoTxt(D))}`}</b><span>${esc(OBRA().nome)} · ${sub}${S.ind.fil.blocos.length ? ` · ${esc(S.ind.fil.blocos.join(", "))}` : ""}</span></div></header>`;
+  return `<header class="a4-h"><img src="${LOGOS.preta}" alt=""><div><b>${ecUmDia(D) ? `Entregas de ${esc(ecPeriodoTxt(D).replace(/^./, c => c.toLowerCase()))}` : `Entregas · ${esc(ecPeriodoTxt(D))}`}${esc(ecHorasTxt())}</b><span>${esc(OBRA().nome)} · ${sub}${S.ind.fil.blocos.length ? ` · ${esc(S.ind.fil.blocos.join(", "))}` : ""}</span></div></header>`;
 }
 function ecPaginasA4(D){
   const prob = D.V.filter(v => v.st !== "Aprovado"), MAXL = D.dias.length > 1 ? 16 : 22;
@@ -212,7 +217,8 @@ async function gerarResumoEC(formato){
 }
 
 Object.assign(ACOES_EXTRA, {
-  ecper(el){ S.ind.ecIni = el.dataset.a; S.ind.ecFim = el.dataset.b; },
+  ecper(el){ S.ind.ecIni = el.dataset.a; S.ind.ecFim = el.dataset.b; S.ind.ecHoras = []; },
+  echora(el){ const h = el.dataset.v, L = S.ind.ecHoras || []; S.ind.ecHoras = !h ? [] : L.includes(h) ? L.filter(x => x !== h) : [...L, h]; },
   ecfiltro(el){ S.ind.ecFiltro = el.dataset.v; },
   ecresumo(el){ return gerarResumoEC(el.dataset.f); }
 });

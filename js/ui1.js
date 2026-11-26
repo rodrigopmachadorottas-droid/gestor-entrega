@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.41";
+const VERSAO="v2.1.42";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -63,6 +63,9 @@ function renderToasts(){ const el=document.getElementById("toasts"); if(!el) ret
 function topbar(titulo,right=""){
   return `<header class="topbar"><button class="iconbtn" data-act="nav" aria-label="Abrir menu">${IC.menu}</button><h1>${esc(titulo)}</h1>${right}</header><div class="topspace"></div>`;
 }
+// "Última sincronização" (só no computador; tocar sincroniza)
+function syncInfo(){ const t=API.carregadoEm; if(!t||MODO_DEMO) return "";
+  return `<button class="tb-sync" data-act="sync" title="Sincronizar agora">${OFF.offline?"Sem internet · dados de":"Última sincronização:"} <b class="tnum">${fmtDTL(new Date(t))}</b></button>`; }
 function filtroBtn(n){ return `<button class="iconbtn" data-act="drawer" aria-label="Filtros">${IC.filter}${n?`<span class="badge">${n}</span>`:""}</button>`; }
 function buscaBox(id,val,ph){ return `<label class="search">${IC.search}<input id="${id}" data-bind="${id}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off"></label>`; }
 function pill(v,extra=""){ if(blank(v)) return ""; return `<span class="pill s-${stClass(v)||"neutral"} ${extra}">${esc(v)}</span>`; }
@@ -223,7 +226,7 @@ function telaUnidades(){
       ${celulasOuHall(x,C)}</tr>`).join("")}
   </tbody></table></div>`;
   }
-  return topbar("Unidades",buscaBox("busca",S.busca,OBRA().config.tipo==="casa"?"Pesquisar casa":"Pesquisar (ex.: 101 ou A101)")+menu+filtroBtn(nFil))+`<main class="screen unid${hier?" hier":""}">${lote}${body}</main>`+drawerUnidades()+(S.colsCfg?popupColsExtras():"");
+  return topbar("Unidades",syncInfo()+buscaBox("busca",S.busca,OBRA().config.tipo==="casa"?"Pesquisar casa":"Pesquisar (ex.: 101 ou A101)")+menu+filtroBtn(nFil))+`<main class="screen unid${hier?" hier":""}">${lote}${body}</main>`+drawerUnidades()+(S.colsCfg?popupColsExtras():"");
 }
 /* ----- visão hierarquia: bloco > pavimento > tabela com a unidade e as colunas ----- */
 const HIER_FASES=[["f1","Produção",x=>(ETAPA[x.sub_etapa]||{}).f===1],["f2","Vistorias",x=>(ETAPA[x.sub_etapa]||{}).f===2],["f3","Entrega",x=>(ETAPA[x.sub_etapa]||{}).f===3&&x.sub_etapa!==11],["ok","Concluídas",x=>x.sub_etapa===11]];

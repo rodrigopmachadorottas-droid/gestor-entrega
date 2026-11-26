@@ -82,7 +82,25 @@ async function lerTudo(tabela, colunas = "*", ordem = "id"){
   return out;
 }
 
-API.carregar = async function(comPassos){
+// sincronização rápida: o histórico (a parte grande) só traz as tarefas novas; se o total não bate
+// (alguém desfez/apagou), lê tudo de novo. O resto é pequeno e vem inteiro.
+async function lerTudoDesde(tabela, maxId){
+  const out = [];
+  for(let i = 0; ; i += 1000){
+    const { data, error } = await sb.from(tabela).select("*").gt("id", maxId).order("id").range(i, i + 999);
+    if(error) throw error; out.push(...data); if(data.length < 1000) break;
+  }
+  return out;
+}
+async function lerHistorico(tabela, atual, ler){
+  if(!atual) return ler(tabela);
+  const ok = atual.filter(x => x.id > 0), max = ok.reduce((m, x) => Math.max(m, x.id), 0);
+  const [{ count, error }, novas] = await Promise.all([sb.from(tabela).select("id", { count:"exact", head:true }), lerTudoDesde(tabela, max)]);
+  if(error || count !== ok.length + novas.length) return ler(tabela);
+  return [...ok.map(t => { const c = { ...t }; delete c._fila; return c; }), ...novas];
+}
+API.carregar = async function(comPassos, rapido){
+  const antes = rapido && DB && DB.tarefas ? { tarefas_lista:DB.tarefas, tarefas_ac:DB.tarefas_ac } : null;
   // três grupos, na ordem em que a pessoa entende: obras > unidades > histórico
   const GRUPOS = [
     { t:"Carregando informações", s:"Obras e blocos", tabs:["obras","obra_acessos","locais","horarios","perfis_publicos"] },
@@ -95,7 +113,8 @@ API.carregar = async function(comPassos){
   aviso();
   const [obras, acessos, clientes, locais, horarios, unidades, tarefas, areas, tarefas_ac, pessoas] = await Promise.all([
     ler("obras"), ler("obra_acessos", "*", "obra_id"), ler("clientes"), ler("locais"), ler("horarios"),
-    ler("unidades"), ler("tarefas_lista"), ler("areas"), ler("tarefas_ac"), ler("perfis_publicos", "*", "login")
+    ler("unidades"), antes ? lerHistorico("tarefas_lista", antes.tarefas_lista, ler) : ler("tarefas_lista"), ler("areas"),
+    antes ? lerHistorico("tarefas_ac", antes.tarefas_ac, ler) : ler("tarefas_ac"), ler("perfis_publicos", "*", "login")
   ]);
   let laudos = [], horarios_excecoes = [];
   try{ laudos = await lerTudo("laudos"); }catch(_){ /* banco ainda sem a 06_atualizacao: segue sem laudos */ }
@@ -128,7 +147,7 @@ API.recarregar = async function(avisar, silencioso){
   await API.cadeia;                                   // espera gravações em andamento
   if(!silencioso){ S.carregando = "Sincronizando..."; render(); }
   try{
-    await API.carregar();
+    const t0 = Date.now(); await API.carregar(false, true); console.info(`sincronizado em ${Date.now() - t0} ms`);
     if(S.obraId && !obraById(S.obraId)){ S.obraId = null; S.screen = "home"; }
     if(S.popup && S.popup.tipo === "und" && !DB.unidades.some(u => u.id === S.popup.id)) S.popup = null;
     if(S.popup && S.popup.tipo === "ac" && !DB.areas.some(a => a.id === S.popup.id)) S.popup = null;

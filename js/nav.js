@@ -8,14 +8,14 @@
 const NAV = { pilha:[], restaurando:false };
 // tudo que é "por cima" da tela (Voltar fecha)
 const navOverlays = () => [S.conf, S.ag, S.loc && S.loc.modal, S.loc && S.loc.cfgAberta, S.fin && S.fin.mot, S.fin && S.fin.imp, S.colsCfg, S.pdfCfg, S.exp, OFF.ver, S.desf, S.fluxo,
-  S.ckVer, S.fotoVer, S.laudoRec, S.imp, S.indLista, S.lote && S.lote.conf, S.menuAcoes, S.manutCfg, S.homeInd, S.adminPanel, S.senhaModal];
+  S.ckVer, S.fotoVer, S.laudoRec, S.imp, S.indLista, S.lote && S.lote.conf, S.menuAcoes, S.manutCfg, S.homeInd, S.adminPanel, S.senhaModal, S.screen === "agenda" && S.agd && S.agd.det && window.innerWidth <= 860];
 function navEstado(){
   return { screen:S.screen, obraId:S.obraId || null, popup:S.popup ? { tipo:S.popup.tipo, id:S.popup.id } : null, drawer:!!S.drawer, nav:!!S.nav, modal:navOverlays().filter(Boolean).length };
 }
 function navFecharOverlays(){
   S.conf = null; S.ag = null; if(S.loc){ S.loc.modal = null; S.loc.cfgAberta = false; } if(S.fin){ S.fin.mot = null; S.fin.imp = null; }
   S.colsCfg = null; S.pdfCfg = null; S.exp = null; OFF.ver = false; S.desf = null; S.fluxo = null; S.ckVer = null; S.fotoVer = null; S.laudoRec = null; S.imp = null;
-  S.indLista = null; if(S.lote) S.lote.conf = null; S.menuAcoes = false; S.manutCfg = null; S.homeInd = null; S.adminPanel = false; S.senhaModal = null;
+  S.indLista = null; if(S.lote) S.lote.conf = null; S.menuAcoes = false; S.manutCfg = null; S.homeInd = null; S.adminPanel = false; S.senhaModal = null; if(S.agd) S.agd.det = false;
 }
 // chamado no fim de cada render
 function navSync(){

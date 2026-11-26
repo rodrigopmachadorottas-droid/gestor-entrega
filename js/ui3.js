@@ -43,9 +43,12 @@ function abrirConf(ctx,a,k){
     def, f};
   if(!def.length) confirmarAcao();   // ação sem campos: faz direto, sem popup
 }
+// campos "sob demanda" (Configurar campos): só aparecem se a pessoa tocar no botão
+const defVisivel=C=>C.f&&C.f.mais?C.def:C.def.filter(c=>!c.sob);
 function confirmDialog(){
-  const C=S.conf, grande=C.def.some(c=>c.tipo==="checklist"||c.tipo==="ckcorr"||c.tipo==="assinatura");
-  const body=camposHTML(C.def,C.f,C.ctx)||`<span class="muted">Confirma esta ação?</span>`;
+  const C=S.conf, dv=defVisivel(C), sob=C.def.filter(c=>c.sob), grande=dv.some(c=>c.tipo==="checklist"||c.tipo==="ckcorr"||c.tipo==="assinatura");
+  const botaoMais=sob.length?`<button type="button" class="btn ${C.f.mais?"ghost":"info"} sm btn-ic sob-btn" data-act="confmais">${C.f.mais?`${IC.close}Esconder ${esc(sob.map(c=>c.rotulo.toLowerCase()).join(", "))}`:`${IC.plus}Preencher ${esc(sob.map(c=>c.rotulo.toLowerCase()).join(", "))}`}</button>`:"";
+  const body=(botaoMais+(camposHTML(dv,C.f,C.ctx)||""))||`<span class="muted">Confirma esta ação?</span>`;
   return `<div class="modal conf" role="dialog" aria-modal="true" aria-label="${esc(C.titulo)}"><div class="scrim" data-act="conffechar"></div><div class="box ${grande?"tall":"sm2"}">
     <div class="mhead"><div class="t"><b class="conf-t">${esc(C.titulo)}</b><div class="small muted">${esc(C.sub)}</div></div><button class="iconbtn" data-act="conffechar" aria-label="Fechar">${IC.close}</button></div>
     <div class="mbody" id="mb-conf" data-keep-scroll>${body}</div>
@@ -53,8 +56,12 @@ function confirmDialog(){
 }
 // Vistoriar: a decisão fica no fim, depois de marcar os itens
 function vistRodape(C){
-  const e=ckEstado(C.def,C.f)||{total:0,marc:0,rep:0,constr:false};
+  const e0=ckEstado(defVisivel(C),C.f);
+  if(!e0) return `<div class="mfoot vist-foot"><span class="small muted">Sem checklist: escolha o resultado.</span><span class="spacer"></span>
+    <button class="btn bad btn-ic" data-act="confok" data-dec="reprovar">${IC.x||IC.close}Reprovar</button><button class="btn ok btn-ic" data-act="confok" data-dec="aprovar">${IC.check}Aprovar</button></div>`;
+  const e=e0;
   const msg=e.constr?"Tem item construtivo/habitabilidade reprovado: a etapa precisa ser reprovada."
+    :e.rep&&!e.cats?`${e.rep} item(ns) reprovado(s): Aprovar só registra; Reprovar manda para a obra corrigir.`
     :e.rep?"Só itens de acabamento reprovados: dá para aprovar (fica registrado) ou reprovar."
     :e.marc<e.total?`Faltam ${e.total-e.marc} ite${e.total-e.marc>1?"ns":"m"} para marcar.`:"Todos os itens aprovados.";
   return `<div class="mfoot vist-foot"><span class="small ${e.constr?"t-bad":"muted"}">${msg}</span><span class="spacer"></span>
@@ -83,14 +90,14 @@ function ckResumo(ck,tid,ctx){
 }
 function confirmarAcao(dec){
   const C=S.conf, acao=C.a==="vistoriar"?dec:C.a; if(!acao) return;
-  const erro=validarCampos(C.def,C.f,acao);
+  const dv=defVisivel(C), erro=validarCampos(dv,C.f,acao);
   if(erro){ toast("Erro",erro); return; }
   // aprovar a negociação = liberar o financeiro com o motivo (a etapa vai para Entrega das Chaves)
   if(C.col==="negociacao"){ const x=DB.unidades.find(u=>u.id===S.popup.id), mot=String(C.f.v.motivo||"").trim();
     S.conf=null; S.carregando="Salvando..."; render();
     return API.salvarFinanceiro([{id:x.id,status:"Liberado",motivo:mot}]).then(()=>toast("Sucesso",`Negociação aprovada: ${x.unidade}`,`Unidade passou para ${ETAPA[x.sub_etapa].n}`))
       .catch(e=>toast("Erro","Não foi possível salvar",msgErro(e))).finally(()=>{ S.carregando=""; }); }
-  const o={autor:S.user,...coletarCampos(C.def,C.f)};
+  const o={autor:S.user,...coletarCampos(dv,C.f)};
   if(o.agendamento==null) o.agendamento="";
   if(C.a==="iniciar"){ const R=responsaveisObra(), nm=C.f.v.resp; o.responsavel=R.find(l=>nomeUsuario(l)===nm)||"";
     if(!o.responsavel){ toast("Erro","Selecione quem vai fazer a vistoria"); return; } if(o.campos) o.campos=o.campos.filter(x=>x.r!=="Quem da obra vai fazer a vistoria"); }
@@ -131,3 +138,5 @@ function popupIndGerais(){
     <div class="gerais-wrap"><table class="kpi gerais"><colgroup><col class="c-obra">${leg.map(()=>"<col>").join("")}<col class="c-tot"></colgroup><thead><tr><th class="lbl-h">Obra</th>${leg.map(l=>`<th style="background:${corInd(l)}">${esc(l)}</th>`).join("")}<th class="tot">Unidades</th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><th>TOTAL</th>${leg.map(l=>`<td class="${tot[l]?"":"z"}">${tot[l]}${tot[l]&&totAll?` (${Math.round(tot[l]/totAll*100)}%)`:""}</td>`).join("")}<td>${totAll}</td></tr></tfoot></table></div></div></div></div>`;
 }
+
+Object.assign(ACOES_EXTRA,{ confmais(){ if(S.conf&&S.conf.f) S.conf.f.mais=!S.conf.f.mais; } });

@@ -1445,3 +1445,31 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .off-aviso .off-x{font-size:1.2rem;line-height:1;opacity:.85;margin-left:2px}
 /* celular/tablet: o desfoque atrás dos popups pisca preto quando a tela redesenha; sem desfoque fica estável */
 @media (max-width:860px),(hover:none){.scrim{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+/* v2.1.42: checklist com grupos, descrição e campos sob demanda */
+.ckv-g{font-weight:800;font-size:1rem;margin:10.8px 0 2px;padding:5.4px 7.2px;background:var(--surface-2);border-bottom:2px solid var(--primary-xl);display:flex;align-items:baseline;gap:7.2px}
+.ckv-t .ckv-d{display:block;font-weight:400;color:var(--fg-3);font-size:.8rem;margin-top:2px}
+.ckv-rep .inp.falta{border:1px solid var(--bad-s)}
+.sob-btn{align-self:flex-start;margin-bottom:5.4px}
+.ck-ed-grp{display:flex;flex-direction:column;gap:5.4px;padding:7.2px;border:1px solid var(--border);border-radius:7.2px;margin-bottom:7.2px}
+.ck-ed-gh{display:flex;align-items:center;gap:5.4px}
+.ck-ed-gn{font-weight:700}
+.ck-ed-row{align-items:start}
+.ck-ed-tx{display:flex;flex-direction:column;gap:3.6px;flex:1;min-width:0}
+.ck-ed-d{font-size:.82rem;color:var(--fg-2)}
+.ck-ed-row.semcat{grid-template-columns:minmax(0,1fr) auto}
+.tb-sync{all:unset;cursor:pointer;color:var(--top-fg,#fff);opacity:.85;font-size:.78rem;white-space:nowrap;margin-left:auto;margin-right:9px;padding:3.6px 7.2px;border-radius:5.4px}
+.tb-sync:hover{opacity:1;background:rgba(255,255,255,.15)}
+.tb-sync b{font-weight:700}
+@media (max-width:860px){.tb-sync{display:none}}
+/* v2.1.42: agenda no celular — primeiro o calendário; tocar num dia abre os detalhes em tela cheia */
+.ag-voltar{display:none}
+@media (max-width:860px){
+  .agenda .side{display:none}
+  .agenda.det .month{display:none}
+  .agenda.det .side{display:flex;border-top:0;min-height:calc(100vh - var(--tb) - 18px)}
+  .agenda.det .ag-voltar{display:inline-flex;margin:-5.4px 3.6px -5.4px -7.2px}
+}
+.agenda .side .search{flex:none}
+@media (max-width:860px){.agenda.det .side{min-height:0}}
+@media (max-width:860px){.loc-crumb{font-size:1.05rem!important}}
+@media (max-width:860px){.indhead>b,.indhead b[style]{font-size:1.02rem!important}}

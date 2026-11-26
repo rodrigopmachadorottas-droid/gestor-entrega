@@ -22,7 +22,15 @@ const CK_CAT_PADRAO = { "Pintura (paredes e teto)":"acabamento", "Revestimentos 
   "Portas e ferragens":"acabamento", "Louças e metais":"acabamento", "Instalações elétricas":"construtivo", "Instalações hidráulicas":"construtivo",
   "Impermeabilização (box e sacada)":"construtivo", "Limpeza final":"acabamento" };
 // itens sempre como [{t, cat}] (aceita o formato antigo, que era só o texto)
-const ckItens = c => (c.itens || []).map(x => typeof x === "string" ? { t:x, cat:CK_CAT_PADRAO[x] || "construtivo" } : { t:String(x.t || ""), cat:x.cat === "acabamento" ? "acabamento" : "construtivo" });
+// cada item: {t: nome, cat, g: grupo (opcional), d: descrição em cinza (opcional)}
+// checklist sem categorias (c.cats === false): todo item é acabamento (reprovado não impede aprovar)
+const ckUsaCat = c => !!c && c.cats !== false;
+const ckObsRep = c => !!c && c.obsRep !== false;   // observação obrigatória no item reprovado (padrão: sim)
+const ckItens = c => (c.itens || []).map(x => typeof x === "string" ? { t:x, cat:ckUsaCat(c) ? CK_CAT_PADRAO[x] || "construtivo" : "acabamento", g:"", d:"" }
+  : { t:String(x.t || ""), cat:!ckUsaCat(c) ? "acabamento" : x.cat === "acabamento" ? "acabamento" : "construtivo", g:String(x.g || ""), d:String(x.d || "") });
+// nome gravado na vistoria: com o grupo na frente, para não confundir itens de mesmo nome em grupos diferentes
+const ckNomeItem = x => x.g ? `${x.g} · ${x.t}` : x.t;
+const ckGrupos = L => { const G = []; L.forEach(x => { if(!G.includes(x.g || "")) G.push(x.g || ""); }); return G; };
 const chaveCfg = (ctx, sec, a) => ctx === "ac" ? `ac:${sec}:${a}` : `${sec}:${a}`;
 const ckDaEtapa = (ctx, sec) => camposDe(chaveCfg(ctx, sec, "vistoriar")).find(c => c.tipo === "checklist") || null;
 const ehVistoria = (ctx, sec) => !!ckDaEtapa(ctx, sec);
@@ -53,7 +61,9 @@ function ultimaReprova(ctx, reg, col){
 function itensVistoria(c, ctx, reg, col){
   const n = repN(reg[col]) || 1, base = n > 1 ? ultimaReprova(ctx, reg, col) : null;
   if(!base) return { itens:ckItens(c), revis:false };
-  return { itens:base.checklist.map(x => ({ t:x.item, cat:x.cat || (x.r === "acabamento" ? "acabamento" : "construtivo"), h:!ckProb(x) })), revis:true, base };
+  const cfg = ckItens(c);
+  return { itens:base.checklist.map(x => { const k = cfg.find(z => ckNomeItem(z) === x.item);
+    return { t:k ? k.t : x.item, g:k ? k.g : "", d:k ? k.d : "", cat:x.cat || (x.r === "acabamento" ? "acabamento" : "construtivo"), h:!ckProb(x) }; }), revis:true, base };
 }
 
 /* ---------- fotos ---------- */
@@ -108,14 +118,16 @@ function ckItensForm(c, F){ return (F.ckIt && F.ckIt[c.id]) || ckItens(c).map(x 
 function ckFormHTML(c, F, ctx){
   const L = ckItensForm(c, F), ck = ckDe(F, c), ativos = L.map((x, i) => [x, i]).filter(([x]) => !x.h), herd = L.filter(x => x.h);
   const marc = ativos.filter(([, i]) => ck[i]).length, rep = ativos.filter(([, i]) => ck[i] === "rep");
+  const cats = ckUsaCat(c), obsObr = ckObsRep(c);
   const linha = ([x, i]) => { const v = ck[i], cx = (F.ckx && F.ckx[c.id] && F.ckx[c.id][i]) || { com:"" };
-    return `<div class="ckv-it ${v === "rep" ? "rep" : v === "ok" ? "ok" : ""}"><div class="ckv-top"><span class="ckv-t">${esc(x.t)} <span class="ckcat ${x.cat}">${CK_CAT_CURTO[x.cat]}</span></span>
+    return `<div class="ckv-it ${v === "rep" ? "rep" : v === "ok" ? "ok" : ""}"><div class="ckv-top"><span class="ckv-t">${esc(x.t)}${cats ? ` <span class="ckcat ${x.cat}">${CK_CAT_CURTO[x.cat]}</span>` : ""}${x.d ? `<small class="ckv-d">${esc(x.d)}</small>` : ""}</span>
       <div class="seg ck" role="group" aria-label="${esc(x.t)}"><button type="button" class="${v === "ok" ? "on ck-ok" : ""}" data-act="ckset" data-id="${c.id}" data-i="${i}" data-v="ok">Aprovado</button><button type="button" class="${v === "rep" ? "on ck-construtivo" : ""}" data-act="ckset" data-id="${c.id}" data-i="${i}" data-v="rep">Reprovado</button></div></div>
-      ${v === "rep" ? `<div class="ckv-rep">${fotosEditor(F, `ck|${c.id}|${i}`, "Foto do problema", ckFotoRep(c))}<input class="inp" data-ckcom="${c.id}|${i}" value="${esc(cx.com || "")}" placeholder="Comentário (opcional)" aria-label="Comentário sobre ${esc(x.t)}"></div>` : ""}</div>`; };
+      ${v === "rep" ? `<div class="ckv-rep">${fotosEditor(F, `ck|${c.id}|${i}`, "Foto do problema", ckFotoRep(c))}<input class="inp ${obsObr && !String(cx.com || "").trim() ? "falta" : ""}" data-ckcom="${c.id}|${i}" value="${esc(cx.com || "")}" placeholder="${obsObr ? "Observação do problema (obrigatória)" : "Comentário (opcional)"}" aria-label="Observação sobre ${esc(x.t)}"></div>` : ""}</div>`; };
+  const grupos = ckGrupos(ativos.map(([x]) => x)), comGrupo = grupos.some(Boolean);
   return `<div class="field ckv"><div class="row"><b>${esc(c.rotulo)}${c.obrig ? ` <span class="obr">*</span>` : ""}</b><span class="spacer"></span>${c.todos && marc < ativos.length ? `<button type="button" class="btn sm" data-act="ckall" data-id="${c.id}">Marcar restantes como aprovado</button>` : ""}</div>
     ${c.ajuda ? `<span class="small muted">${esc(c.ajuda)}</span>` : ""}
     ${F.ckRevis ? `<div class="ckv-revis small">Revistoria: só ${ativos.length === 1 ? "o item que foi reprovado" : `os ${ativos.length} itens que foram reprovados`} na vistoria anterior.${herd.length ? ` Os outros ${herd.length} já estão aprovados: ${esc(herd.map(x => x.t).join(", "))}.` : ""}</div>` : ""}
-    <div class="ckv-list">${ativos.map(linha).join("")}</div>
+    <div class="ckv-list">${comGrupo ? grupos.map(g => { const L2 = ativos.filter(([x]) => (x.g || "") === g); return `${g ? `<div class="ckv-g">${esc(g)} <span class="small muted tnum">${L2.filter(([, i]) => ck[i]).length}/${L2.length}</span></div>` : ""}${L2.map(linha).join("")}`; }).join("") : ativos.map(linha).join("")}</div>
     <span class="small muted tnum">${marc} de ${ativos.length} itens marcados${rep.length ? ` · ${rep.length} reprovado${rep.length > 1 ? "s" : ""}` : ""}</span></div>`;
 }
 // situação das marcações (para os botões Aprovar/Reprovar do rodapé)
@@ -123,22 +135,23 @@ function ckEstado(def, F){
   const c = def.find(x => x.tipo === "checklist"); if(!c) return null;
   const L = ckItensForm(c, F), ck = ckDe(F, c), at = L.map((x, i) => [x, i]).filter(([x]) => !x.h);
   const rep = at.filter(([, i]) => ck[i] === "rep");
-  return { total:at.length, marc:at.filter(([, i]) => ck[i]).length, rep:rep.length, constr:rep.some(([x]) => x.cat === "construtivo") };
+  return { total:at.length, marc:at.filter(([, i]) => ck[i]).length, rep:rep.length, constr:rep.some(([x]) => x.cat === "construtivo"), cats:ckUsaCat(c) };
 }
 function ckValidar(c, F, dec){
   const L = ckItensForm(c, F), ck = ckDe(F, c), at = L.map((x, i) => [x, i]).filter(([x]) => !x.h);
   if(at.some(([, i]) => !ck[i])) return "Marque todos os itens do checklist (Aprovado ou Reprovado)";
   const rep = at.filter(([, i]) => ck[i] === "rep");
   if(ckFotoRep(c)) for(const [x, i] of rep) if(!fotosForm(F, `ck|${c.id}|${i}`).fotos.length) return `Falta a foto do problema: ${x.t}`;
+  if(ckObsRep(c)) for(const [x, i] of rep) if(!String(fotosForm(F, `ck|${c.id}|${i}`).com || "").trim()) return `Falta a observação do item reprovado: ${x.t}`;
   if(dec === "aprovar" && rep.some(([x]) => x.cat === "construtivo")) return "Tem item construtivo/habitabilidade reprovado: a etapa precisa ser reprovada";
   if(dec === "reprovar" && !rep.length) return "Para reprovar, marque pelo menos um item como Reprovado";
   return null;
 }
 function ckColetar(c, F){
   const ck = ckDe(F, c);
-  return ckItensForm(c, F).map((x, i) => { if(x.h) return { item:x.t, cat:x.cat, r:"ok", p:false, h:true };
+  return ckItensForm(c, F).map((x, i) => { const item = ckNomeItem(x); if(x.h) return { item, cat:x.cat, r:"ok", p:false, h:true };
     const rep = ck[i] === "rep", fx = rep ? fotosForm(F, `ck|${c.id}|${i}`) : null;
-    return rep ? { item:x.t, cat:x.cat, r:"rep", p:true, fotos:fx.fotos.map(fotoGravar), com:(fx.com || "").trim() } : { item:x.t, cat:x.cat, r:"ok", p:false }; });
+    return rep ? { item, cat:x.cat, r:"rep", p:true, fotos:fx.fotos.map(fotoGravar), com:(fx.com || "").trim() } : { item, cat:x.cat, r:"ok", p:false }; });
 }
 
 /* ---------- formulário: Corrigir (itens reprovados + foto da correção) ---------- */

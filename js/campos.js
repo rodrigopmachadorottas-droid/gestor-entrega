@@ -263,13 +263,23 @@ function campoEditor(c, i, n){
   if(c.tipo === "simnao") extra = `<div class="field"><label>Pedir um texto quando a resposta for Sim (deixe vazio para não pedir)</label><input class="inp" ${base} data-cfe="textoSim" value="${esc(c.textoSim || "")}" placeholder="Ex.: Nome do engenheiro"></div>
     ${S.pcfg.sel.startsWith("rep_vistoria_cliente:") ? `<label class="chk"><input type="checkbox" ${base} data-cfe="laudo" ${c.laudo ? "checked" : ""}>Quando Sim, criar um laudo pendente (tela Laudos)</label>` : ""}
     <span class="small muted">Obrigatória = a pessoa precisa escolher Sim ou Não. Opcional = já vem marcado Não.</span>`;
-  if(c.tipo === "checklist"){ const L = ckItens(c);
-    extra = `<div class="field"><label>Itens e categoria</label><div class="ck-ed">${L.map((it, j) => `<div class="ck-ed-row"><input class="inp" ${base} data-cki="${j}" value="${esc(it.t)}" aria-label="Item ${j + 1}">
-      <select class="inp" ${base} data-ckcat="${j}" aria-label="Categoria de ${esc(it.t)}"><option value="construtivo" ${it.cat === "construtivo" ? "selected" : ""}>Construtivo/habitabilidade</option><option value="acabamento" ${it.cat === "acabamento" ? "selected" : ""}>Acabamento</option></select>
-      <span class="ck-ed-mv"><button class="iconbtn" data-act="pcfgitmov" ${base} data-j="${j}" data-d="-1" aria-label="Subir" ${j ? "" : "disabled"}>${IC.chevU}</button><button class="iconbtn" data-act="pcfgitmov" ${base} data-j="${j}" data-d="1" aria-label="Descer" ${j < L.length - 1 ? "" : "disabled"}>${IC.chevD}</button>
-      <button class="iconbtn" data-act="pcfgitdel" ${base} data-j="${j}" aria-label="Remover item" ${L.length <= 1 ? "disabled" : ""}>${IC.trash || IC.close}</button></span></div>`).join("")}
-      <button class="btn sm ghost btn-ic" data-act="pcfgitadd" ${base} style="align-self:flex-start">${IC.plus}Novo item</button></div>
-      <span class="small muted">Construtivo/habitabilidade reprovado impede aprovar a etapa. Se só itens de acabamento forem reprovados, dá para aprovar mesmo assim (fica registrado).</span></div>
+  if(c.tipo === "checklist"){ const L = ckItens(c), cats = ckUsaCat(c), G = ckGrupos(L), comG = G.some(Boolean);
+    const linhaIt = (it, j) => { const mesmos = L.map((x, k) => [x, k]).filter(([x]) => (x.g || "") === (it.g || "")).map(([, k]) => k), pos = mesmos.indexOf(j);
+      return `<div class="ck-ed-row ${cats ? "" : "semcat"}"><div class="ck-ed-tx"><input class="inp" ${base} data-cki="${j}" value="${esc(it.t)}" aria-label="Item ${j + 1}" placeholder="Nome do item"><input class="inp ck-ed-d" ${base} data-ckd="${j}" value="${esc(it.d || "")}" placeholder="Descrição em cinza (opcional). Ex.: Verificação: pintura, piso, portas" aria-label="Descrição de ${esc(it.t)}"></div>
+      ${cats ? `<select class="inp" ${base} data-ckcat="${j}" aria-label="Categoria de ${esc(it.t)}"><option value="construtivo" ${it.cat === "construtivo" ? "selected" : ""}>Construtivo/habitabilidade</option><option value="acabamento" ${it.cat === "acabamento" ? "selected" : ""}>Acabamento</option></select>` : ""}
+      <span class="ck-ed-mv"><button class="iconbtn" data-act="pcfgitmov" ${base} data-j="${j}" data-d="-1" aria-label="Subir" ${pos > 0 ? "" : "disabled"}>${IC.chevU}</button><button class="iconbtn" data-act="pcfgitmov" ${base} data-j="${j}" data-d="1" aria-label="Descer" ${pos < mesmos.length - 1 ? "" : "disabled"}>${IC.chevD}</button>
+      <button class="iconbtn" data-act="pcfgitdel" ${base} data-j="${j}" aria-label="Remover item" ${L.length <= 1 ? "disabled" : ""}>${IC.trash || IC.close}</button></span></div>`; };
+    const bloco = (g, gi) => { const its = L.map((x, k) => [x, k]).filter(([x]) => (x.g || "") === g);
+      return `<div class="ck-ed-grp">${comG ? `<div class="ck-ed-gh">${g ? `<input class="inp ck-ed-gn" ${base} data-ckgrp="${esc(g)}" value="${esc(g)}" aria-label="Nome do grupo" placeholder="Nome do grupo">` : `<b class="small muted">Sem grupo</b>`}
+        ${g ? `<span class="ck-ed-mv"><button class="iconbtn" data-act="pcfggrpmov" ${base} data-g="${esc(g)}" data-d="-1" aria-label="Subir grupo" ${gi ? "" : "disabled"}>${IC.chevU}</button><button class="iconbtn" data-act="pcfggrpmov" ${base} data-g="${esc(g)}" data-d="1" aria-label="Descer grupo" ${gi < G.length - 1 ? "" : "disabled"}>${IC.chevD}</button>
+        <button class="iconbtn" data-act="pcfggrpdel" ${base} data-g="${esc(g)}" aria-label="Excluir grupo e seus itens" ${its.length >= L.length ? "disabled" : ""}>${IC.trash || IC.close}</button></span>` : ""}</div>` : ""}
+        ${its.map(([it, j]) => linhaIt(it, j)).join("")}
+        <button class="btn sm ghost btn-ic" data-act="pcfgitadd" ${base} data-g="${esc(g)}" style="align-self:flex-start">${IC.plus}Novo item${g ? ` em ${esc(g)}` : ""}</button></div>`; };
+    extra = `<div class="field"><label>Itens${comG ? " por grupo" : ""}</label><div class="ck-ed">${G.map(bloco).join("")}
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost btn-ic" data-act="pcfggrpadd" ${base}>${IC.plus}Novo grupo</button><button class="btn sm ghost" data-act="pcfgckmodelo" ${base} title="Troca os itens por: Área interna (sala, cozinha, quartos, banheiro, corredor) e Área externa (área de serviço, paredes, calçada, muros, grama, telhado)">Usar modelo Casa (área interna e externa)</button></div></div></div>
+    <label class="chk"><input type="checkbox" ${base} data-cfe="cats" ${cats ? "checked" : ""}>Usar categorias (construtivo/habitabilidade e acabamento)</label>
+    <span class="small muted">${cats ? "Construtivo/habitabilidade reprovado impede aprovar a etapa. Se só itens de acabamento forem reprovados, dá para aprovar mesmo assim (fica registrado)." : "Sem categorias: todo item é acabamento. Com item reprovado dá para Aprovar (só fica registrado, não vira pendência) ou Reprovar (a obra corrige com foto)."}</span>
+    <label class="chk"><input type="checkbox" ${base} data-cfe="obsRep" ${ckObsRep(c) ? "checked" : ""}>Observação obrigatória em cada item reprovado</label>
     <label class="chk"><input type="checkbox" ${base} data-cfe="fotoRep" ${c.fotoRep !== false ? "checked" : ""}>Foto obrigatória em cada item reprovado</label>
     <label class="chk"><input type="checkbox" ${base} data-cfe="fotoCor" ${c.fotoCor !== false ? "checked" : ""}>Foto obrigatória na correção de cada item (Pendências corrigidas)</label>
     <span class="small muted">Desmarcado, o botão de foto continua aparecendo, mas é opcional.</span>
@@ -279,7 +289,8 @@ function campoEditor(c, i, n){
       <button class="iconbtn" data-act="pcfgmov" ${base} data-d="-1" aria-label="Subir" ${i ? "" : "disabled"}>${IC.chevU}</button><button class="iconbtn" data-act="pcfgmov" ${base} data-d="1" aria-label="Descer" ${i < n - 1 ? "" : "disabled"}>${IC.chevD}</button>
       ${c.fixo || c.tipo === "checklist" ? "" : `<button class="iconbtn" data-act="pcfgdel" ${base} aria-label="Remover campo">${IC.trash || IC.close}</button>`}</div>${c.fixo ? `<span class="small muted">Campo fixo: é a data em que a vistoria fica agendada.</span>` : ""}
     <div class="row2"><div class="field"><label>${c.tipo === "simnao" ? "Pergunta" : "Título do campo"}</label><input class="inp" ${base} data-cfe="rotulo" value="${esc(c.rotulo)}"></div>
-      <label class="chk" style="align-self:end;margin-bottom:9px"><input type="checkbox" ${base} data-cfe="obrig" ${c.obrig ? "checked" : ""} ${c.fixo ? "disabled" : ""}>Obrigatório</label></div>${extra}</div>`;
+      <label class="chk" style="align-self:end;margin-bottom:9px"><input type="checkbox" ${base} data-cfe="obrig" ${c.obrig ? "checked" : ""} ${c.fixo ? "disabled" : ""}>Obrigatório</label></div>
+    ${c.fixo ? "" : `<label class="chk"><input type="checkbox" ${base} data-cfe="sob" ${c.sob ? "checked" : ""}>Só aparece se a pessoa pedir (botão "Preencher ..." no popup)</label>`}${extra}</div>`;
 }
 
 /* ---------- ações (cliques) ---------- */
@@ -295,10 +306,26 @@ Object.assign(ACOES_EXTRA, {
   pcfgdel(el){ camposEdit(S.pcfg.sel).splice(+el.dataset.ci, 1); S.pcfg.sujo = true; },
   pcfgmov(el){ const L = camposEdit(S.pcfg.sel), i = +el.dataset.ci, j = i + +el.dataset.d; if(j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; S.pcfg.sujo = true; },
   pcfgpadrao(){ const r = S.pcfg.rasc[S.pcfg.sel]; if(r && typeof r.lote === "boolean") S.pcfg.rasc[S.pcfg.sel] = { lote:r.lote }; else delete S.pcfg.rasc[S.pcfg.sel]; S.pcfg.sujo = true; S.pcfg.prev = formVazio(); },
-  pcfgitadd(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); c.itens.push({ t:"Novo item", cat:"construtivo" }); S.pcfg.sujo = true;
+  pcfgitadd(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); const g = el.dataset.g || "", ult = c.itens.map(x => x.g || "").lastIndexOf(g);
+    c.itens.splice(ult < 0 ? c.itens.length : ult + 1, 0, { t:"Novo item", cat:ckUsaCat(c) ? "construtivo" : "acabamento", g, d:"" }); S.pcfg.sujo = true;
     setTimeout(() => { const L = document.querySelectorAll("[data-cki]"); const u = L[L.length - 1]; if(u){ u.focus(); u.select(); } }, 30); },
   pcfgitdel(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); if(c.itens.length <= 1) return; c.itens.splice(+el.dataset.j, 1); S.pcfg.sujo = true; },
-  pcfgitmov(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); const i = +el.dataset.j, j = i + +el.dataset.d; if(j < 0 || j >= c.itens.length) return; [c.itens[i], c.itens[j]] = [c.itens[j], c.itens[i]]; S.pcfg.sujo = true; },
+  pcfgitmov(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); const i = +el.dataset.j, d = +el.dataset.d, g = c.itens[i].g || "";
+    let j = i + d; while(j >= 0 && j < c.itens.length && (c.itens[j].g || "") !== g) j += d;   // troca com o vizinho do mesmo grupo
+    if(j < 0 || j >= c.itens.length) return; [c.itens[i], c.itens[j]] = [c.itens[j], c.itens[i]]; S.pcfg.sujo = true; },
+  pcfggrpadd(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); let n = 1, nome = "Novo grupo"; while(c.itens.some(x => x.g === nome)) nome = `Novo grupo ${++n}`;
+    c.itens.push({ t:"Novo item", cat:ckUsaCat(c) ? "construtivo" : "acabamento", g:nome, d:"" }); S.pcfg.sujo = true; },
+  pcfggrpdel(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); const g = el.dataset.g; if(c.itens.every(x => x.g === g)) return;
+    c.itens = c.itens.filter(x => x.g !== g); S.pcfg.sujo = true; },
+  pcfggrpmov(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; c.itens = ckItens(c); const G = ckGrupos(c.itens), i = G.indexOf(el.dataset.g), j = i + +el.dataset.d; if(i < 0 || j < 0 || j >= G.length) return;
+    [G[i], G[j]] = [G[j], G[i]]; c.itens = G.flatMap(g => c.itens.filter(x => (x.g || "") === g)); S.pcfg.sujo = true; },
+  pcfgckmodelo(el){ const c = camposEdit(S.pcfg.sel)[+el.dataset.ci]; const di = "Verificação: Pintura, instalações elétricas, janelas, piso e portas.";
+    c.itens = [...["Sala", "Cozinha", "Quartos", "Banheiro", "Corredor"].map(t => ({ t, g:"Área interna", d:di, cat:"acabamento" })),
+      { t:"Área de serviço", g:"Área externa", d:"Verificação: Planeza, homogeneidade, cantos, rejuntamento", cat:"acabamento" },
+      { t:"Paredes", g:"Área externa", d:"Verificação: Homogeneidade, acabamento, limpeza", cat:"acabamento" },
+      { t:"Calçada", g:"Área externa", d:"Verificação: Funcionamento, fixação dos espelhos, acabamento", cat:"acabamento" },
+      ...["Muros", "Grama", "Telhado"].map(t => ({ t, g:"Área externa", d:"Verificação: Acabamento, localização", cat:"acabamento" }))];
+    c.cats = false; c.obsRep = true; if(/Construtivo/.test(c.ajuda || "")) c.ajuda = ""; S.pcfg.sujo = true; toast("Sucesso", "Modelo Casa aplicado", "Confira os itens e salve."); },
   pcfgvist(){ const P = S.pcfg, pre = P.sel.slice(0, P.sel.lastIndexOf(":")), k = pre + ":vistoriar";
     const atual = camposVigentes(k); P.rasc[k] = { campos:atual.some(c => c.tipo === "checklist") ? JSON.parse(JSON.stringify(atual)) : [campoNovo("checklist")] };
     P.sel = k; P.sujo = true; P.prev = formVazio(); toast("Aviso", "Esta etapa agora é Vistoriar", "Cadastre os itens do checklist e salve."); },
@@ -330,7 +357,7 @@ Object.assign(ACOES_EXTRA, {
 const defAtual = () => S.conf ? S.conf.def : S.ag ? S.ag.def : [];
 
 /* ---------- digitação/troca nos campos ---------- */
-INPUT_EXTRA.push(t => {
+INPUT_EXTRA.push((t, ev) => {
   if(t.dataset.hp){ const F = formAtual(); if(F){ const [h, m] = (F.v[t.dataset.cf] || "09:00").split(":"); F.v[t.dataset.cf] = t.dataset.hp === "h" ? `${t.value}:${m}` : `${h}:${t.value}`; return true; } }
   if(t.dataset.cf != null){ const F = formAtual(); if(F){ const antes = F.v[t.dataset.cf]; F.v[t.dataset.cf] = t.value;
     if(t.tagName === "SELECT" && (t.value === "__outros" || antes === "__outros")){ if(t.value === "__outros") setTimeout(() => { const o = document.getElementById(t.id + "-o"); if(o) o.focus(); }, 30); return "render"; }
@@ -341,9 +368,14 @@ INPUT_EXTRA.push(t => {
     const c = camposEdit(S.pcfg.sel)[+t.dataset.ci]; if(!c) return true; const f = t.dataset.cfe;
     if(f === "rotulo" || f === "textoSim" || f === "ajuda") c[f] = t.value;
     else if(f === "opcoes" || f === "itens") c[f] = t.value.split("\n").map(s => s.trim()).filter(Boolean);
-    else if(f === "obrig" || f === "principal" || f === "laudo" || f === "todos" || f === "fotoRep" || f === "fotoCor" || f === "outros"){ c[f] = t.checked; if(f === "principal" && t.checked) camposEdit(S.pcfg.sel).forEach(x => { if(x !== c && x.tipo === "lista") x.principal = false; }); }
+    else if(f === "cats" || f === "obsRep"){ c[f] = t.checked; if(f === "cats" && !t.checked) c.itens = ckItens({ ...c, cats:true }).map(x => ({ ...x })); }
+    else if(f === "obrig" || f === "principal" || f === "laudo" || f === "todos" || f === "fotoRep" || f === "fotoCor" || f === "outros" || f === "sob"){ c[f] = t.checked; if(f === "principal" && t.checked) camposEdit(S.pcfg.sel).forEach(x => { if(x !== c && x.tipo === "lista") x.principal = false; }); }
     else if(t.dataset.cki != null){ c.itens = ckItens(c); c.itens[+t.dataset.cki].t = t.value; }
     else if(t.dataset.ckcat != null){ c.itens = ckItens(c); c.itens[+t.dataset.ckcat].cat = t.value; }
+    else if(t.dataset.ckd != null){ c.itens = ckItens(c); c.itens[+t.dataset.ckd].d = t.value; }
+    else if(t.dataset.ckgrp != null){ c.itens = ckItens(c); const de = t.dataset.ckgrp, para = t.value.trim();
+      if(!para){ t.value = de; return true; } if(para !== de && c.itens.some(x => x.g === para)){ toast("Erro", "Já existe um grupo com esse nome"); t.value = de; return true; }
+      c.itens.forEach(x => { if(x.g === de) x.g = para; }); S.pcfg.sujo = true; return ev === "change" ? "render" : true; }
     S.pcfg.sujo = true; S.pcfg.sair = false;
     // caixas e listas redesenham a tela; nos textos só atualiza a prévia (não perde o cursor nem o clique seguinte)
     if(t.type === "checkbox" || t.tagName === "SELECT") return "render";
