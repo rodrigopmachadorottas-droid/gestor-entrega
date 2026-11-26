@@ -1397,3 +1397,165 @@ with mud as (
 insert into public.tarefas(id_obra, id_unidade, acao, etapa_antiga, etapa_nova, obs, repeticao, coluna, autor, data, agendamento)
 select id_obra, id, 'financeiro', 8, sub_etapa, financeiro_status || case when financeiro_motivo <> '' then ' · ' || financeiro_motivo else '' end || ' (novo fluxo 2.1.31)',
        null, 'financeiro', 'sistema', now(), '' from mud;
+
+-- 22) (2.1.32) funções Clientes e Locais, excluir só admin, Análise Financeira só Financeiro (mesmo conteúdo da 20_atualizacao)
+insert into public.funcoes values ('clientes','Clientes',8), ('locais','Locais',9)
+  on conflict (codigo) do update set nome = excluded.nome;
+
+update public.perfis set funcoes = array_append(funcoes, 'clientes')
+ where 'rc' = any(funcoes) and 'lider' = any(funcoes) and not 'clientes' = any(funcoes);
+
+-- CLIENTES ------------------------------------------------------------------
+drop policy if exists "clientes criar"  on public.clientes;
+drop policy if exists "clientes mudar"  on public.clientes;
+drop policy if exists "clientes apagar" on public.clientes;
+create policy "clientes criar" on public.clientes for insert to authenticated
+  with check (public.tenho_funcao('clientes') and id_obra is not null and public.acesso_obra(id_obra));
+create policy "clientes mudar" on public.clientes for update to authenticated
+  using (public.tenho_funcao('clientes') and (id_obra is null or public.acesso_obra(id_obra)))
+  with check (id_obra is not null and public.acesso_obra(id_obra));
+create policy "clientes apagar" on public.clientes for delete to authenticated
+  using (public.tenho_funcao('clientes') and (id_obra is null or public.acesso_obra(id_obra)));
+
+-- LOCAIS, UNIDADES E ÁREAS ----------------------------------------------------
+drop policy if exists "obra cria local"  on public.locais;
+drop policy if exists "obra muda local"  on public.locais;
+drop policy if exists "obra apaga local" on public.locais;
+create policy "obra cria local"  on public.locais for insert to authenticated with check (public.tenho_funcao('obra','locais') and public.acesso_obra(id_obra));
+create policy "obra muda local"  on public.locais for update to authenticated using (public.tenho_funcao('obra','locais') and public.acesso_obra(id_obra)) with check (public.acesso_obra(id_obra));
+create policy "obra apaga local" on public.locais for delete to authenticated using (public.sou_admin());
+
+drop policy if exists "obra cria unidade"  on public.unidades;
+drop policy if exists "muda unidade"       on public.unidades;
+drop policy if exists "obra apaga unidade" on public.unidades;
+create policy "obra cria unidade"  on public.unidades for insert to authenticated
+  with check (public.tenho_funcao('obra','locais') and public.acesso_obra(id_obra) and sub_etapa = 1);
+create policy "muda unidade"       on public.unidades for update to authenticated
+  using (public.tenho_funcao('obra','rc','clientes','locais') and public.acesso_obra(id_obra)) with check (public.acesso_obra(id_obra));
+create policy "obra apaga unidade" on public.unidades for delete to authenticated using (public.sou_admin());
+
+drop policy if exists "obra cria area"  on public.areas;
+drop policy if exists "obra muda area"  on public.areas;
+drop policy if exists "obra apaga area" on public.areas;
+create policy "obra cria area"  on public.areas for insert to authenticated with check (public.tenho_funcao('obra','locais') and public.acesso_obra(id_obra) and sub_etapa = 1);
+create policy "obra muda area"  on public.areas for update to authenticated using (public.tenho_funcao('obra','locais') and public.acesso_obra(id_obra)) with check (public.acesso_obra(id_obra));
+create policy "obra apaga area" on public.areas for delete to authenticated using (public.sou_admin());
+
+-- ANÁLISE FINANCEIRA: só admin e Financeiro -----------------------------------
+create or replace function public.salvar_financeiro(p_itens jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_login text := meu_login();
+  it jsonb; u record; v_st text; v_mot text; v_out jsonb := '[]'::jsonb; v_tar jsonb; v_lin jsonb; v_sub int;
+begin
+  if v_login is null then raise exception 'sem_acesso: usuário não aprovado'; end if;
+  if not tenho_funcao('financeiro') then raise exception 'sem_permissao: só admin ou Financeiro'; end if;
+  if jsonb_typeof(p_itens) <> 'array' or jsonb_array_length(p_itens) > 2000 then raise exception 'lista inválida'; end if;
+  for it in select * from jsonb_array_elements(p_itens) loop
+    v_st := it->>'status'; v_mot := left(coalesce(it->>'motivo',''), 200);
+    if v_st not in ('Pendente','Liberado','Bloqueado') then raise exception 'status inválido: %', v_st; end if;
+    if v_st <> 'Pendente' and v_mot = '' then raise exception 'falta o motivo (%)', v_st; end if;
+    if v_st = 'Pendente' then v_mot := ''; end if;
+    select * into u from unidades where id = (it->>'id')::bigint for update;
+    if not found then raise exception 'nao_encontrado: unidade %', it->>'id'; end if;
+    if not acesso_obra(u.id_obra) then raise exception 'sem_acesso: você não tem acesso a esta obra'; end if;
+    if u.financeiro_status = v_st and u.financeiro_motivo = v_mot then continue; end if;
+    v_sub := case when u.sub_etapa in (8,9,10) then case v_st when 'Liberado' then 10 when 'Bloqueado' then 9 else 8 end else u.sub_etapa end;
+    update unidades set financeiro_status = v_st, financeiro_motivo = v_mot, sub_etapa = v_sub, atualizado_em = now()
+     where id = u.id returning to_jsonb(unidades.*) into v_lin;
+    insert into tarefas(id_obra, id_unidade, acao, etapa_antiga, etapa_nova, obs, repeticao, coluna, autor, data, agendamento)
+    values (u.id_obra, u.id, 'financeiro', u.sub_etapa, v_sub, v_st || case when v_mot <> '' then ' · ' || v_mot else '' end,
+            null, 'financeiro', v_login, now(), '')
+    returning to_jsonb(tarefas.*) into v_tar;
+    v_out := v_out || jsonb_build_object('linha', v_lin, 'tarefa', v_tar);
+  end loop;
+  return v_out;
+end $$;
+revoke execute on function public.salvar_financeiro(jsonb) from public, anon;
+grant execute on function public.salvar_financeiro(jsonb) to authenticated;
+
+-- 23) (2.1.33) cliente ausente (mesmo conteúdo da 21_atualizacao)
+create or replace function public.pode_acao(p_tipo text, p_acao text, p_coluna text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_tipo = 'unidade' then
+    if p_coluna like 'rep_teste_%' then
+      return case when p_acao in ('aprovar','reprovar') then tenho_funcao('instalacoes')
+                  when p_acao in ('liberar','cancelar','corrigir') then tenho_funcao('obra') else false end;
+    elsif p_coluna = '' then
+      return p_acao in ('finalizar','aprovarDireto','cancelar') and tenho_funcao('obra');
+    elsif p_coluna in ('rep_vistoria_at','rep_vistoria_previa') then
+      return case when p_acao in ('aprovar','reprovar') then tenho_funcao('qualidade')
+                  when p_acao = 'corrigir' then tenho_funcao('obra') else false end;
+    elsif p_coluna = 'agendamento' then
+      return p_acao in ('agendar','cancelar','ausente') and tenho_funcao('rc');
+    elsif p_coluna = 'rep_vistoria_cliente' then
+      return case when p_acao in ('iniciar','aprovar','reprovar') then tenho_funcao('qualidade','obra')
+                  when p_acao = 'corrigir' then tenho_funcao('obra') else false end;
+    elsif p_coluna = 'entrega' then
+      return p_acao = 'entregar' and tenho_funcao('rc');
+    end if;
+  elsif p_tipo = 'area' then
+    if p_coluna = '' then
+      return p_acao in ('liberar','cancelar') and tenho_funcao('obra');
+    elsif p_coluna in ('rep_vistoria_qualidade','rep_vistoria_sindico') then
+      return case when p_acao in ('aprovar','reprovar') then tenho_funcao('qualidade')
+                  when p_acao = 'corrigir' then tenho_funcao('obra') else false end;
+    elsif p_coluna = 'rep_vistoria_arq' then
+      return case when p_acao in ('aprovar','reprovar') then tenho_funcao('arquitetura')
+                  when p_acao = 'corrigir' then tenho_funcao('obra') else false end;
+    elsif p_coluna = 'agendamento' then
+      return p_acao in ('agendar','cancelar') and tenho_funcao('rc');
+    end if;
+  end if;
+  return false;
+end $$;
+
+-- 24) (2.1.35) motivos da análise financeira por obra (mesmo conteúdo da 22_atualizacao)
+create or replace function public.salvar_motivos_fin(p_obra bigint, p_motivos jsonb, p_renomear jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_login text := meu_login();
+  m jsonb; r jsonb; u record; v_st text; v_sub int; v_cfg jsonb;
+  v_un jsonb := '[]'::jsonb; v_tar jsonb := '[]'::jsonb; v_lin jsonb; v_t jsonb; v_txts text[] := '{}';
+begin
+  if v_login is null then raise exception 'sem_acesso: usuário não aprovado'; end if;
+  if not tenho_funcao('financeiro') then raise exception 'sem_permissao: só admin ou Financeiro'; end if;
+  if not acesso_obra(p_obra) then raise exception 'sem_acesso: você não tem acesso a esta obra'; end if;
+  if jsonb_typeof(p_motivos) <> 'array' or jsonb_array_length(p_motivos) = 0 or jsonb_array_length(p_motivos) > 60 then raise exception 'lista de motivos inválida'; end if;
+  for m in select * from jsonb_array_elements(p_motivos) loop
+    if coalesce(btrim(m->>'txt'),'') = '' or length(m->>'txt') > 120 then raise exception 'motivo sem texto ou longo demais'; end if;
+    if m->>'st' not in ('Liberado','Bloqueado') then raise exception 'status inválido no motivo %', m->>'txt'; end if;
+    if lower(btrim(m->>'txt')) = any(v_txts) then raise exception 'motivo repetido: %', m->>'txt'; end if;
+    v_txts := v_txts || lower(btrim(m->>'txt'));
+  end loop;
+
+  -- 1) renomear
+  for r in select * from jsonb_array_elements(coalesce(p_renomear,'[]'::jsonb)) loop
+    update unidades set financeiro_motivo = btrim(r->>'para'), atualizado_em = now()
+     where id_obra = p_obra and financeiro_motivo = r->>'de' and coalesce(r->>'para','') <> '';
+  end loop;
+
+  -- 2) status de cada motivo
+  for u in select x.*, (select mm->>'st' from jsonb_array_elements(p_motivos) mm where btrim(mm->>'txt') = x.financeiro_motivo limit 1) as novo_st
+             from unidades x where x.id_obra = p_obra and x.id_cliente is not null and x.financeiro_status in ('Liberado','Bloqueado') for update loop
+    if u.novo_st is null or u.novo_st = u.financeiro_status then continue; end if;
+    v_sub := case when u.sub_etapa in (8,9,10) then case u.novo_st when 'Liberado' then 10 else 9 end else u.sub_etapa end;
+    update unidades set financeiro_status = u.novo_st, sub_etapa = v_sub, atualizado_em = now() where id = u.id;
+    insert into tarefas(id_obra, id_unidade, acao, etapa_antiga, etapa_nova, obs, repeticao, coluna, autor, data, agendamento)
+    values (p_obra, u.id, 'financeiro', u.sub_etapa, v_sub, u.novo_st || ' · ' || u.financeiro_motivo || ' (motivo passou a ser ' || u.novo_st || ')', null, 'financeiro', v_login, now(), '')
+    returning to_jsonb(tarefas.*) into v_t;
+    v_tar := v_tar || v_t;
+  end loop;
+
+  -- 3) lista da obra
+  update obras set config = config || jsonb_build_object('finMotivos',
+           (select jsonb_agg(jsonb_build_object('txt', btrim(mm->>'txt'), 'st', mm->>'st')) from jsonb_array_elements(p_motivos) mm))
+   where id = p_obra returning config into v_cfg;
+
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'financeiro_status', financeiro_status, 'financeiro_motivo', financeiro_motivo, 'sub_etapa', sub_etapa)), '[]'::jsonb)
+    into v_un from unidades where id_obra = p_obra;
+  return jsonb_build_object('config', v_cfg, 'unidades', v_un, 'tarefas', v_tar);
+end $$;
+revoke execute on function public.salvar_motivos_fin(bigint, jsonb, jsonb) from public, anon;
+grant execute on function public.salvar_motivos_fin(bigint, jsonb, jsonb) to authenticated;

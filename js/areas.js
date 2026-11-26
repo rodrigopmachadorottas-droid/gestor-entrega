@@ -37,7 +37,7 @@ function drawerAreas(){
 }
 /* ---------- cadastro (tela Obra > Áreas comuns) ---------- */
 function modalArea(){
-  const M = S.loc.modal, a = M.id ? DB.areas.find(z => z.id === M.id) : null, adm = can(ME(), "admin"), podeExcluir = a && (a.sub_etapa === 1 || adm);
+  const M = S.loc.modal, a = M.id ? DB.areas.find(z => z.id === M.id) : null, adm = can(ME(), "admin"), podeExcluir = a && adm;
   if(!M.f) M.f = { tipo:tipoArea(a), bloco:a && a.nivel_1 ? a.nivel_1 : "", pav:a && a.nivel_2 ? a.nivel_2 : "", nome:a && !areaDeBloco(a) ? a.descricao : "" };
   const F = M.f, casa = OBRA().config.tipo === "casa", trava = a && a.sub_etapa !== 1 && !adm;
   const locs = DB.locais.filter(l => l.id_obra === S.obraId).sort((x, y) => x.nivel1.localeCompare(y.nivel1, undefined, { numeric:true }));
@@ -54,7 +54,7 @@ function modalArea(){
         ${F.tipo === "hall" ? `<div class="field"><label for="ac-pav">Pavimento</label><select class="inp" id="ac-pav" data-acf="pav" ${pavs.length || F.bloco === "todos" ? "" : "disabled"}><option value="">Selecione</option>${a ? "" : `<option value="todos" ${F.pav === "todos" ? "selected" : ""}>Todos os pavimentos</option>`}${pavs.map((p, i) => `<option value="${i + 1}" ${+F.pav === i + 1 ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></div>` : ""}</div>
       <div class="small muted">${lote ? `Vai criar <b>${nLote} ${TIPOS_AREA[F.tipo].toLowerCase()}${nLote === 1 ? "" : "s"}</b>${nLote ? `: ${esc(areasEmLote(F).slice(0, 3).map(x => x.descricao).join(", "))}${nLote > 3 ? "..." : ""}` : " (todos já existem)"}` : `Nome: <b>${prev && F.bloco && (F.tipo !== "hall" || F.pav) ? esc(prev) : "escolha o " + (casa ? "quadra" : "bloco") + (F.tipo === "hall" ? " e o pavimento" : "")}</b>`}</div>
       <span class="small muted">${TIPOS_AREA[F.tipo]} passa só por Liberação Local, Vistoria Qualidade e Correções de Obra. Vistoria Arquitetura e Síndico ficam N/A.</span>`}
-    ${a && !podeExcluir ? `<span class="small muted">Só dá para excluir áreas comuns que ainda estão na Liberação Local.</span>` : ""}
+    ${a && !podeExcluir ? `<span class="small muted">Excluir é só com o administrador.</span>` : ""}
     ${a && adm && a.sub_etapa !== 1 && M.del ? `<div class="aviso-box forte">Esta área já está em <b>${esc(ETAPA_AC[a.sub_etapa].n)}</b>. O histórico dela some das telas. Não dá para desfazer.</div>` : ""}</div>
     <div class="mfoot">${podeExcluir ? `<button class="btn ${M.del ? "bad" : "ghost"}" data-act="acdel">${M.del ? "Confirmar exclusão" : "Excluir"}</button><span class="spacer"></span>` : ""}<button class="btn ghost" data-act="locfechar">Cancelar</button><button class="btn primary" data-act="acsalvar">Salvar</button></div></div></div>`;
 }

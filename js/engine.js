@@ -67,7 +67,7 @@ function executarAcao(u,acao,col,o){
   } else if(col==="agendamento"){
     const m=repN(u.rep_vistoria_cliente)||1;
     if(acao==="agendar"){ rep=m; tAg=o.agendamento; sub=6; p.agendamento=o.agendamento; p.rep_vistoria_cliente=`Pendente ${m}°`; }
-    else if(acao==="cancelar"){ sub=5; p.agendamento="Pendente"; p.rep_vistoria_cliente= m>1?`Pendente ${m}°`:""; }
+    else if(acao==="cancelar"||acao==="ausente"){ sub=5; p.agendamento="Pendente"; p.rep_vistoria_cliente= m>1?`Pendente ${m}°`:""; }   // ausente: o cliente não veio; o RC agenda de novo
   } else if(col==="rep_vistoria_cliente"){
     if(acao==="iniciar"){ rep=n; }
     else if(acao==="aprovar"){ rep=n; p[col]=`Aprovado ${n}°`; p.agendamento="Concluído"; }
@@ -177,9 +177,12 @@ function secoesUnidade(u,user,fases){
   if(fases.f2 && secaoVisivel(user,"rc") && !blank(u.agendamento)){
     const acts=[];
     if(u.agendamento==="Pendente"&&can(user,"rc")) acts.push({a:"agendar",l:"Agendar",k:"info",abre:"agenda"});
-    if(u.sub_etapa===6&&has(u.rep_vistoria_cliente,"Pendente")&&can(user,"rc")) acts.push({a:"cancelar",l:"Cancelar agendamento",k:"dark"});
+    // até o horário marcado dá para cancelar; depois dele, só "Cliente ausente" (se a vistoria não foi iniciada)
+    if(u.sub_etapa===6&&has(u.rep_vistoria_cliente,"Pendente")&&can(user,"rc")){ const dt=parseAg(u.agendamento);
+      if(!dt||dt>new Date()) acts.push({a:"cancelar",l:"Cancelar agendamento",k:"dark"});
+      else if(!inicioVistCli(u,T)) acts.push({a:"ausente",l:"Cliente ausente",k:"bad"}); }
     const mv=T.filter(t=>t.coluna==="agendamento"||(t.etapa_nova===5&&t.acao==="aprovar")||(t.coluna===""&&t.etapa_nova===5)||(t.coluna==="rep_vistoria_cliente"&&t.acao==="corrigir")).map(t=>{
-      if(t.coluna==="agendamento") return t.acao==="agendar"?mov(t,"ok",`agendou a vistoria com o cliente para ${t.agendamento}.`):mov(t,"neutral","cancelou o agendamento.");
+      if(t.coluna==="agendamento") return t.acao==="agendar"?mov(t,"ok",`agendou a vistoria com o cliente para ${t.agendamento}.`):t.acao==="ausente"?mov(t,"bad","informou que o cliente não compareceu à vistoria (cliente ausente). Precisa agendar de novo."):mov(t,"neutral","cancelou o agendamento.");
       if(t.acao==="corrigir") return mov(t,"primary","ajustou os apontamentos do cliente e liberou para agendamento novamente.");
       return mov(t,"info","liberou a unidade para agendamento.");
     });

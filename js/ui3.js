@@ -1,5 +1,5 @@
 /* ================= CONFIRMAÇÃO DE AÇÃO ================= */
-const ACAO_IC={iniciar:IC.arrow,entregar:IC.check,vistoriar:IC.edit,aprovar:IC.check,aprovarDireto:IC.check,liberar:IC.arrow,finalizar:IC.arrow,corrigir:IC.arrow,cancelar:IC.undo,agendar:IC.calendar};
+const ACAO_IC={ausente:IC.close,iniciar:IC.arrow,entregar:IC.check,vistoriar:IC.edit,aprovar:IC.check,aprovarDireto:IC.check,liberar:IC.arrow,finalizar:IC.arrow,corrigir:IC.arrow,cancelar:IC.undo,agendar:IC.calendar};
 function tituloAcao(a,s,ctx){
   const t=s.titulo;
   if(a==="liberar") return ctx==="ac"?"Liberar local para vistoria Qualidade":`Liberar ${t}`;
@@ -11,6 +11,7 @@ function tituloAcao(a,s,ctx){
   if(a==="finalizar") return "Finalizar unidade";
   if(a==="aprovarDireto") return "Aprovar direto para agendamento";
   if(a==="iniciar") return "Iniciar vistoria com o cliente";
+  if(a==="ausente") return "Cliente ausente na vistoria";
   if(a==="entregar") return "Entregar chaves";
   if(a==="aprovar"&&s.key==="negociacao") return "Aprovar negociação financeira";
   if(a==="agendar") return "Agendar vistoria do síndico";

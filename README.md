@@ -47,6 +47,9 @@ O passo a passo completo para colocar no ar está no documento
 | `supabase/17_atualizacao_2.1.27.sql` | tipo das áreas comuns (hall, cobertura, entorno) e converte os halls de Unidades — rodar 1x depois da 16 |
 | `supabase/18_atualizacao_2.1.30.sql` | admin desfaz movimentações (função admin_desfazer_tarefas e tabela tarefas_desfeitas) — rodar 1x depois da 17 |
 | `supabase/19_atualizacao_2.1.31.sql` | novo fluxo depois da vistoria do cliente (financeiro move a etapa, negociação, entrega de chaves), RC registra a vistoria (responsável e registrado por) — rodar 1x depois da 18 |
+| `supabase/20_atualizacao_2.1.32.sql` | funções novas Clientes e Locais (Líder de área não libera mais clientes nem Análise Financeira), excluir locais só admin — rodar 1x depois da 19 |
+| `supabase/21_atualizacao_2.1.33.sql` | RC marca "Cliente ausente" depois do horário da vistoria — rodar 1x depois da 20 |
+| `supabase/22_atualizacao_2.1.35.sql` | motivos da Análise Financeira por obra (renomear, Liberado/Bloqueado) — rodar 1x depois da 21 |
 | `supabase/11_atualizacao_2.1.14.sql` | campos configuráveis também nas áreas comuns — rodar 1x depois da 10 |
 | `supabase/10_atualizacao_2.1.10.sql` | líder do RC grava a análise financeira — rodar 1x depois da 09 |
 | `supabase/09_atualizacao_2.1.8.sql` | apelidos por pessoa e motivo Inadimplente — rodar 1x depois da 08 |
@@ -80,4 +83,4 @@ Os arquivos `02_dados_*.sql` e os CSV têm dados pessoais de clientes: **não su
 
 ## Publicar uma nova versão
 
-Altere os arquivos, troque `?v=2.1.31` no `index.html` pela nova versão (força o navegador a baixar de novo) e faça commit/push: a Vercel publica sozinha.
+Altere os arquivos, troque `?v=2.1.35` no `index.html` pela nova versão (força o navegador a baixar de novo) e faça commit/push: a Vercel publica sozinha.

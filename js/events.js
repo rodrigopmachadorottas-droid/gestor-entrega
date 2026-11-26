@@ -25,7 +25,7 @@ document.addEventListener("click",e=>{
     simvoltar(){ trocarUsuario(REAL_USER); S.adminPanel=false; },
     menuacoes(){ S.menuAcoes=!S.menuAcoes; },
     trocaobra(){ if(bloqueadoPorLote()) return; entrarObra(id); toast("Sucesso","Obra alterada",OBRA().nome); },
-    ir(){ if(bloqueadoPorLote()) return; if(el.dataset.to==="clientes"&&!podeCadastrarClientes(ME())) return; if(el.dataset.to==="financeiro"&&!podeFinanceiro(ME())) return; S.screen=el.dataset.to; S.nav=false; S.popup=null; S.drawer=false; if(S.screen==="horarios") S.hor=null; },
+    ir(){ if(bloqueadoPorLote()) return; if(el.dataset.to==="clientes"&&!podeCadastrarClientes(ME())) return; if(el.dataset.to==="financeiro"&&!podeFinanceiro(ME())) return; if(el.dataset.to==="locais"&&!podeLocais(ME())) return; S.screen=el.dataset.to; S.nav=false; S.popup=null; S.drawer=false; if(S.screen==="horarios") S.hor=null; },
     tema(){ const v=el.dataset.v; S.dark = v? v==="dark" : !isDark(); aplicarTema(); try{localStorage.setItem("ge-tema",S.dark?"dark":"light");}catch(_){} API.salvarPrefs({tema:S.dark?"dark":"light"}); },
     telaini(){ API.salvarPrefs({tela:el.dataset.v}); toast("Sucesso","Tela inicial salva",TELAS_INICIAIS.find(x=>x[0]===el.dataset.v)[1]); },
     locaba(){ S.locAba=el.dataset.v; if(S.locAba==="ac") S.loc.localId="ac"; else if(S.loc.localId==="ac") S.loc.localId=null; },
@@ -105,7 +105,7 @@ document.addEventListener("click",e=>{
     acnova(){ S.loc.modal={tipo:"ac",id:null}; },
     acedit(){ S.loc.modal={tipo:"ac",id}; },
     acsalvar(){ salvarArea(); },
-    acdel(){ const M=S.loc.modal; if(!M.del){ M.del=true; return; } DB.areas=DB.areas.filter(a=>a.id!==M.id); limparDependentes([],[M.id]); saveDB(); S.loc.modal=null; toast("Sucesso","Área comum excluída"); },
+    acdel(){ if(!can(ME(),"admin")) return; const M=S.loc.modal; if(!M.del){ M.del=true; return; } DB.areas=DB.areas.filter(a=>a.id!==M.id); limparDependentes([],[M.id]); saveDB(); S.loc.modal=null; toast("Sucesso","Área comum excluída"); },
     locedit(){ S.loc.modal={tipo:"local",id}; },
     locnovo(){ S.loc.modal={tipo:"local",id:null}; setTimeout(()=>{ const i=document.getElementById("loc-n1"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },30); },
     undedit(){ S.loc.modal={tipo:"und",id}; },
@@ -117,7 +117,7 @@ document.addEventListener("click",e=>{
       else{ const casaO=OBRA().config.tipo==="casa"; if(DB.unidades.some(u=>u.nivel_1===S.loc.localId&&(casaO||u.nivel_2===S.loc.n2)&&u.unidade===nome)){ toast("Erro",casaO?"Já existe uma casa com esse nome nesta quadra":"Já existe uma unidade com esse nome neste pavimento"); return; }
         DB.unidades.push(novaUnidade(S.loc.localId,OBRA().config.tipo==="casa"?null:S.loc.n2,nome)); }
       saveDB(); S.loc.modal=null; toast("Sucesso","Unidade salva",nome); },
-    unddel(){ const M=S.loc.modal; if(!M.del){ M.del=true; return; } DB.unidades=DB.unidades.filter(u=>u.id!==M.id); limparDependentes([M.id]); saveDB(); S.loc.modal=null; toast("Sucesso","Unidade excluída"); },
+    unddel(){ if(!can(ME(),"admin")) return; const M=S.loc.modal; if(!M.del){ M.del=true; return; } DB.unidades=DB.unidades.filter(u=>u.id!==M.id); limparDependentes([M.id]); saveDB(); S.loc.modal=null; toast("Sucesso","Unidade excluída"); },
     locsalvar(){ const M=S.loc.modal, F=M.f, casa=OBRA().config.tipo==="casa", n1=(F.n1||"").trim();
       if(!n1||/^(bloco|quadra)$/i.test(n1)){ toast("Erro",casa?"Informe o nome da quadra":"Complete o nome do bloco (ex.: Bloco H)"); return; }
       let l=M.id?localById(M.id):null;
@@ -131,7 +131,7 @@ document.addEventListener("click",e=>{
       let n=0; planoUnidades(F,l,casa).novas.forEach(x=>{ DB.unidades.push(novaUnidade(l.id,x.pav,x.nome)); n++; });
       saveDB(); S.loc.modal=null; S.loc.localId=l.id; S.loc.n2=casa?0:1; S.locAba="und";
       toast("Sucesso",casa?"Quadra salva":"Bloco salvo",n?`${n1} · ${n} unidade(s) criada(s)`:n1); },
-    locdel(){ const M=S.loc.modal; if(!M.del){ M.del=true; return; }
+    locdel(){ if(!can(ME(),"admin")) return; const M=S.loc.modal; if(!M.del){ M.del=true; return; }
       if(!can(ME(),"admin")&&DB.unidades.some(u=>u.nivel_1===M.id&&u.sub_etapa!==1&&!ehHall(u))){ toast("Erro","Há unidades que já saíram da Liberação de Testes"); return; }
       limparDependentes(DB.unidades.filter(u=>u.nivel_1===M.id).map(u=>u.id),DB.areas.filter(a=>a.nivel_1===M.id).map(a=>a.id)); DB.unidades=DB.unidades.filter(u=>u.nivel_1!==M.id); DB.areas=DB.areas.filter(a=>a.nivel_1!==M.id); DB.locais=DB.locais.filter(l=>l.id!==M.id); if(S.loc.localId===M.id) S.loc.localId=null; saveDB(); S.loc.modal=null; toast("Sucesso","Local excluído"); },
     cliaba(){ S.cli.aba=el.dataset.v; S.cli.edit=null; },
@@ -164,7 +164,7 @@ document.addEventListener("click",e=>{
       const dados={data:E.data,motivo:E.motivo.trim(),fechado:E.fechado,horarios:JSON.stringify(E.fechado?[]:[...E.slots].sort((a,b)=>a.Horas.localeCompare(b.Horas)))};
       if(E.id) Object.assign(DB.horarios_excecoes.find(z=>z.id===E.id),dados); else DB.horarios_excecoes.push({id:nextId("horarios_excecoes"),id_obra:S.obraId,...dados});
       saveDB(); S.hor.exc=null; toast("Sucesso","Exceção salva",fmtData(new Date(dados.data+"T00:00"))); },
-    pdfcfg(){ abrirPdfCfg(); },
+    pdfcfg(){ if(S.ind&&S.ind.visao==="Visão Entrega Cliente") return gerarResumoEC("pdf"); abrirPdfCfg(); },
     pdfcfgfechar(){ S.pdfCfg=null; },
     pdfetapas(){ const ops=indEtapas(); S.pdfCfg.etapas=S.pdfCfg.etapas.length===ops.length?[]:ops.map(o=>o.id); },
     async pdfgerar(){ const C=S.pdfCfg, cef=C.visoes.cef&&(C.cefBlocos||[]).slice(), outras=["unid","geral","aprov","usuarios"].some(k=>C.visoes[k]);

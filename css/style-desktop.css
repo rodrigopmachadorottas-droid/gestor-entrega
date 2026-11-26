@@ -1307,3 +1307,120 @@ table.grid td.c-st.na{background:var(--input);color:var(--fg-3,#aaa);font-weight
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fbloq:#3D2422}}
 table.grid tbody tr.fbloq td:not(.c-st){background:var(--fbloq)}
 table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.85}
+/* v2.1.32: ordenar colunas da Análise Financeira */
+.th-ord{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4.5px;font:inherit;font-weight:inherit;color:inherit}
+.th-ord .ord-ic{font-size:.7em;opacity:.45}
+.th-ord.on .ord-ic{opacity:1;color:var(--primary)}
+.th-ord:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:2.7px}
+/* v2.1.32: Visão Entrega Cliente (indicadores) */
+:root{--ec-ok:#43A047;--ec-bad:#E04B3F;--ec-pend:#F2A33A}
+:root[data-theme="dark"]{--ec-ok:#5DB761;--ec-bad:#EF6A5F;--ec-pend:#F4B254}
+.ec-fil{display:flex;flex-wrap:wrap;align-items:center;gap:9px 12.6px;padding:9px 12.6px;margin-bottom:10.8px}
+.ec-chips{display:flex;flex-wrap:wrap;gap:5.4px}
+.ec-datas{display:flex;align-items:center;gap:5.4px}
+.ec-datas .inp{width:auto;padding:5.4px 7.2px}
+.ec{display:flex;flex-direction:column;gap:10.8px}
+.ec-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10.8px}
+.ec-kpi{background:var(--surface);border-radius:9px;padding:10.8px 12.6px;display:flex;flex-direction:column;gap:2px;border-left:4.5px solid var(--border-2)}
+.ec-kpi span{font-size:.85rem;color:var(--fg-2);font-weight:600}
+.ec-kpi b{font-size:2rem;line-height:1.1}
+.ec-kpi small{color:var(--fg-2);font-size:.78rem}
+.ec-kpi.ok{border-left-color:var(--ec-ok)}.ec-kpi.bad{border-left-color:var(--ec-bad)}.ec-kpi.pend{border-left-color:var(--ec-pend)}
+.ec-graf .row{flex-wrap:wrap;gap:5.4px 10.8px;margin-bottom:5.4px}
+.ec-svgwrap{overflow-x:auto}
+.ec-svg{display:block}
+.ec-svg [data-tip]{cursor:default}
+.ec-leg{display:flex;gap:10.8px;font-size:.8rem;color:var(--fg-2)}
+.ec-leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4.5px;vertical-align:-1px}
+.ec-2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10.8px}
+.ec-2 .h3,.ec>.panel .h3{margin:0 0 7.2px}
+.ec-tab td,.ec-tab th{white-space:nowrap}
+.ec-ok-t{color:var(--ec-ok);font-weight:700}.ec-bad-t{color:var(--ec-bad);font-weight:700}
+#ec-lista{max-height:378px}
+@media (max-width:1100px){.ec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ec-2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.ec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-kpi b{font-size:1.6rem}}
+/* resumo A4 em pé (fotografado para PDF/imagem) */
+.ec-a4{width:660.6px;padding:0;background:#fff;color:#222;font-family:var(--f-body);display:flex;flex-direction:column;gap:12.6px;box-sizing:border-box}
+.ec-a4 .a4-h{display:flex;align-items:center;gap:12.6px;border-bottom:2.7px solid #FF9114;padding-bottom:7.2px}
+.ec-a4 .a4-h img{height:34.2px;width:auto}
+.ec-a4 .a4-h b{font-size:16.2px;display:block}
+.ec-a4 .a4-h span{font-size:10.8px;color:#555}
+.ec-a4 .a4-ks{display:grid;grid-template-columns:repeat(3,1fr);gap:7.2px}
+.ec-a4 .a4-k{border:1px solid #E2E2E2;border-left:4.5px solid #BBB;border-radius:7.2px;padding:7.2px 9px;display:flex;flex-direction:column}
+.ec-a4 .a4-k span{font-size:9.9px;color:#555;font-weight:600}
+.ec-a4 .a4-k b{font-size:25.2px;line-height:1.15}
+.ec-a4 .a4-k small{font-size:9px;color:#666}
+.ec-a4 .a4-k.ok{border-left-color:#43A047}.ec-a4 .a4-k.bad{border-left-color:#E04B3F}.ec-a4 .a4-k.pend{border-left-color:#F2A33A}
+.ec-a4 .a4-sec{display:flex;flex-direction:column;gap:5.4px}
+.ec-a4 .a4-st{display:flex;align-items:baseline;gap:10.8px;border-bottom:1px solid #E2E2E2;padding-bottom:2.7px}
+.ec-a4 .a4-st b{font-size:11.7px}
+.ec-a4 .a4-st span{font-size:9.5px;color:#666}
+.ec-a4 .ec-leg{margin-left:auto;color:#555;font-size:9.5px}
+.ec-a4 table.list{width:100%;border-collapse:collapse;font-size:9.9px}
+.ec-a4 table.list th{background:#EFEFEF;color:#333;font-weight:700;padding:3.6px 5.4px;text-align:left;border:0}
+.ec-a4 table.list td{padding:3.1px 5.4px;border-bottom:1px solid #EEE;color:#222}
+.ec-a4 table.list th.n,.ec-a4 table.list td.n{text-align:center}
+.ec-a4 table.list tfoot td{font-weight:700;border-top:1.5px solid #CCC;border-bottom:0}
+.ec-a4 .muted{color:#777}.ec-a4 .small{font-size:9px}
+.ec-a4 .ec-ok-t{color:#2E7D32}.ec-a4 .ec-bad-t{color:#C62828}
+.ec-a4 .a4-p{display:inline-block;padding:1px 6.3px;border-radius:8.1px;font-size:9px;font-weight:700}
+.ec-a4 .a4-bad{background:#FADBD8;color:#B3261E}.ec-a4 .a4-pend{background:#FDEBC8;color:#8A5300}
+.ec-a4 .a4-m{font-size:9px;color:#777}
+.ec-a4 .a4-f{font-size:9px;color:#888;border-top:1px solid #E2E2E2;padding-top:4.5px;margin-top:2px}
+.ec,.ec>*,.ec-2>*,.ec-fil{min-width:0}
+#ec-lista{overflow:auto}
+#ec-lista td{white-space:normal}
+#ec-lista td:first-child,#ec-lista td:nth-child(2){white-space:nowrap}
+/* v2.1.33: agenda com número de vistorias por horário e cliente ausente */
+.slotgrp h4{display:flex;align-items:baseline;gap:7.2px}
+.slotgrp h4 .slot-n{font-size:.78rem;font-weight:500;color:var(--fg-3)}
+.mgrid .d .dots i.st-aus,.vdot.st-aus{background:#8E7CC3}
+.vcard .tag.st-aus{background:rgba(142,124,195,.38)}
+.mgrid .d .ev.st-aus::before{background:#8E7CC3}
+/* v2.1.33: Visão Entrega Cliente revisada */
+.ec-titulo{font-size:1.35rem;margin:2px 0 10.8px}
+.ec-kpi.aus{border-left-color:#8E7CC3}.ec-kpi.eng{border-left-color:var(--primary)}
+.ec-a4 .a4-k.aus{border-left-color:#8E7CC3}.ec-a4 .a4-k.eng{border-left-color:#FF9114}
+.ec-nota{margin:-3.6px 0 7.2px}
+.ec-tab tfoot td{font-weight:700}
+.ec-pill{color:var(--fg)}
+.ec-lista-h,.ec-mapa-h{flex-wrap:wrap;gap:7.2px 10.8px;margin-bottom:7.2px}
+.ec-leg-mapa{flex-wrap:wrap;margin-bottom:9px;gap:5.4px 14.4px}
+.ec-leg-mapa i{width:12.6px;height:12.6px;border-radius:2.7px}
+.ec-leg i.ec-sem,.ec-t{background:var(--surface-2)}
+.ec-leg i.ec-sem{box-shadow:inset 0 0 0 1px var(--border-2)}
+.ec-mapa{display:flex;flex-wrap:wrap;gap:16.2px 23.4px;align-items:flex-start;--ec-tw:41.4px}
+.ec-bl{display:flex;flex-direction:column;gap:5.4px}
+.ec-bl-t{font-size:.95rem}.ec-bl-t span{font-weight:400;color:var(--fg-2);font-size:.85rem}
+.ec-tiles{display:grid;gap:3.6px}
+.ec-t{height:30.6px;border:0;border-radius:3.6px;font:inherit;font-size:.82rem;font-weight:700;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.ec-t:hover{box-shadow:inset 0 0 0 2px var(--primary-l)}
+.ec-a4 .ec-mapa{--ec-tw:36px;gap:14.4px 19.8px}
+.ec-a4 .ec-t{height:25.2px;font-size:9.9px;color:#222;background-color:#EFEFEF;cursor:default}
+.ec-a4 .ec-leg i.ec-sem{background:#EFEFEF;box-shadow:inset 0 0 0 1px #CCC}
+.ec-a4 .ec-bl-t{font-size:10.8px}.ec-a4 .ec-bl-t span{color:#666;font-size:9.9px}
+.ec-a4 .ec-leg-mapa{margin:2px 0 0;color:#333}
+.ec-a4 .a4-p{color:#222}
+@media (max-width:1100px){.ec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ec-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ec-tab th .act{padding:2px 7.2px;font-size:.78rem}
+.ec-a4 .ec-tab th .act{font-size:9.5px;padding:1px 6.3px;border-radius:3.6px}
+.ec-a4 .ec-t{box-shadow:none;border:1px solid rgba(0,0,0,.05)}
+.ec-a4 .ec-leg i.ec-sem{box-shadow:none;border:1px solid #CCC;box-sizing:border-box}
+.ec-a4 .ec-leg i{box-shadow:none}
+/* v2.1.34: mapa das casas usa a largura toda (uma quadra embaixo da outra) */
+.ec-mapa.casa{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:14.4px}
+.ec-mapa.casa .ec-bl{width:100%}
+.ec-a4 .ec-mapa.casa{--ec-tw:37.8px;gap:12.6px}
+.ec-a4 .ec-mapa.casa .ec-t{height:27px;font-size:10.3px}
+/* v2.1.35: motivos da análise financeira por obra */
+.fm-lista{display:flex;flex-direction:column;gap:5.4px;margin:9px 0}
+.fm-row{display:grid;grid-template-columns:minmax(0,1fr) auto 57.6px 32.4px;gap:7.2px;align-items:center;padding:3.6px;border-radius:5.4px}
+.fm-row.mod{background:var(--primary-xxl)}
+.fm-seg button{padding:5.4px 10.8px}
+.fm-seg button.on.fm-liberado{background:var(--ok-s)}
+.fm-seg button.on.fm-bloqueado{background:var(--bad-s)}
+.fm-n{text-align:right}
+.fm-x{display:flex;justify-content:center;color:var(--fg-3)}
+.fm-era{margin:-3.6px 0 2px 7.2px}
+@media (max-width:600px){.fm-row{grid-template-columns:minmax(0,1fr) auto;}.fm-n,.fm-x{justify-self:end}}

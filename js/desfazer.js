@@ -47,7 +47,7 @@ function antesDaTarefa(ctx, reg, s, t, T){
   } else if(c === "agendamento"){
     const m = repN(s[cli]) || 1;
     if(a === "agendar"){ b.agendamento = "Pendente"; b[cli] = m > 1 ? `Pendente ${m}°` : ""; }
-    else if(a === "cancelar"){ b.agendamento = ultAg(); b[cli] = `Pendente ${m}°`; }
+    else if(a === "cancelar" || a === "ausente"){ b.agendamento = ultAg(); b[cli] = `Pendente ${m}°`; }
   } else if(c === cli){
     if(a === "aprovar"){ b[c] = pend(c); b.agendamento = ultAg(); } else if(a === "reprovar") b[c] = pend(c); else if(a === "corrigir"){ b[c] = repAnt(c); b.agendamento = ultAg(); }
   }

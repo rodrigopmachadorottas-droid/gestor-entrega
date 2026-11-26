@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.31";
+const VERSAO="v2.1.35";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -118,7 +118,7 @@ function podeIndGerais(u){ return obrasDoUsuario(u).length>1&&opcoesGerais(u).le
 function menuLateral(){
   if(!S.nav) return "";
   const u=ME(), it=(id,ic,txt,ok=true)=>ok?`<button class="sb-item ${S.screen===id?"on":""}" data-act="ir" data-to="${id}">${IO[id]?io(id):(IC[ic]||"")}${txt}</button>`:"";
-  const cfg=[it("locais","building","Obra",can(u,"admin")),it("clientes","users","Clientes",podeCadastrarClientes(u)),it("horarios","clock","Horários",can(u,"admin","obra","qualidade")),it("financeiro","money","Análise Financeira",podeFinanceiro(u))].join("");
+  const cfg=[it("locais","building","Obra",podeLocais(u)),it("clientes","users","Clientes",podeCadastrarClientes(u)),it("horarios","clock","Horários",can(u,"admin","obra","qualidade")),it("financeiro","money","Análise Financeira",podeFinanceiro(u))].join("");
   const obrasAcesso=DB.obras.filter(o=>can(u,"admin")||(", "+o.usuarios+", ").includes(", "+u.login+", "));
   return `<div class="scrim" data-act="navclose"></div><aside class="sidebar" aria-label="Menu">
     <div class="sb-head"><button class="logo-btn" data-act="home" aria-label="Voltar para as obras"><img src="${isDark()?LOGOS.branca:LOGOS.preta}" alt="Gestor de Entrega"></button><button data-act="ir" data-to="versoes">${VERSAO}</button></div>
