@@ -47,7 +47,7 @@ function abrirConf(ctx,a,k){
 const defVisivel=C=>C.f&&C.f.mais?C.def:C.def.filter(c=>!c.sob);
 function confirmDialog(){
   const C=S.conf, dv=defVisivel(C), sob=C.def.filter(c=>c.sob), grande=dv.some(c=>c.tipo==="checklist"||c.tipo==="ckcorr"||c.tipo==="assinatura");
-  const botaoMais=sob.length?`<button type="button" class="btn ${C.f.mais?"ghost":"info"} sm btn-ic sob-btn" data-act="confmais">${C.f.mais?`${IC.close}Esconder ${esc(sob.map(c=>c.rotulo.toLowerCase()).join(", "))}`:`${IC.plus}Preencher ${esc(sob.map(c=>c.rotulo.toLowerCase()).join(", "))}`}</button>`:"";
+  const botaoMais=sob.length&&!C.f.mais?`<button type="button" class="btn dark sm btn-ic sob-btn" data-act="confmais" title="${esc(sob.map(c=>c.rotulo).join(", "))}">${IC.plus}${sob.some(c=>c.tipo==="checklist")?"Checklist":esc(sob.map(c=>c.rotulo).join(", "))}</button>`:"";
   const body=(botaoMais+(camposHTML(dv,C.f,C.ctx)||""))||`<span class="muted">Confirma esta ação?</span>`;
   return `<div class="modal conf" role="dialog" aria-modal="true" aria-label="${esc(C.titulo)}"><div class="scrim" data-act="conffechar"></div><div class="box ${grande?"tall":"sm2"}">
     <div class="mhead"><div class="t"><b class="conf-t">${esc(C.titulo)}</b><div class="small muted">${esc(C.sub)}</div></div><button class="iconbtn" data-act="conffechar" aria-label="Fechar">${IC.close}</button></div>
