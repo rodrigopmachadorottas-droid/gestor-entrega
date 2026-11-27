@@ -134,6 +134,27 @@ function ecMapa(D, pdf){
   return { leg, html:`<div class="ec-mapa${casa ? " casa" : ""}">${blocos.map(bl).join("")}</div>` };
 }
 
+// principais reprovas: itens do checklist reprovados nas vistorias concluídas do período (mais reprovados em cima)
+function ecReprovas(D){
+  const C = D.V.filter(v => v.tRes && Array.isArray(v.tRes.checklist) && v.tRes.checklist.length), M = new Map();
+  C.forEach(v => v.tRes.checklist.forEach(x => { if(!x || !x.item) return; const k = x.item;
+    if(!M.has(k)) M.set(k, { item:k, cat:x.cat || "", n:0, aval:0, us:[] }); const e = M.get(k);
+    if(!x.h) e.aval++; if(ckProb(x)){ e.n++; e.us.push(`${nivel1Nome(v.u)} · ${v.u.unidade}`); } }));
+  const L = [...M.values()].filter(e => e.n).sort((a, b) => b.n - a.n || a.item.localeCompare(b.item, undefined, { numeric:true }));
+  return { nCk:C.length, nRep:C.filter(v => v.tRes.checklist.some(ckProb)).length, L, cats:L.some(e => e.cat === "construtivo") };
+}
+function ecReprovasHTML(D){
+  const R = ecReprovas(D); if(!R.L.length) return "";
+  const max = R.L[0].n, tot = R.L.reduce((s, e) => s + e.n, 0);
+  const lin = (e, i) => { const k = e.item.indexOf(" · "), g = k > 0 ? e.item.slice(0, k) : "", t = k > 0 ? e.item.slice(k + 3) : e.item;
+    return `<tr data-tip="${esc(e.us.join(", "))}"><td class="n muted tnum">${i + 1}</td><td class="ec-rp-it">${g ? `<span class="muted">${esc(g)} · </span>` : ""}<b>${esc(t)}</b>${R.cats && e.cat === "construtivo" ? ` <span class="ec-rp-cat">Construtivo</span>` : ""}</td>
+      <td class="ec-rp-bar"><span style="width:${Math.max(4, e.n / max * 100)}%"></span></td><td class="n tnum"><b>${e.n}</b></td><td class="n tnum muted" title="Vistorias em que o item foi reprovado, entre as que avaliaram o item">${ecPct(e.n, e.aval)}</td></tr>`; };
+  return `<section class="panel ec-rp"><div class="row ec-rp-h"><h2 class="h3" style="margin:0">Principais reprovas</h2><span class="small muted">por item do checklist</span><span class="spacer"></span>
+      <span class="ec-rp-k"><b class="tnum">${R.nCk}</b> vistoria${R.nCk === 1 ? "" : "s"} com checklist</span><span class="ec-rp-k bad"><b class="tnum">${R.nRep}</b> com item reprovado</span><span class="ec-rp-k"><b class="tnum">${tot}</b> reprova${tot === 1 ? "" : "s"} em ${R.L.length} ite${R.L.length === 1 ? "m" : "ns"}</span></div>
+    <div class="scrollbox ec-rp-box"><table class="list ec-tab ec-rp-tab"><thead><tr><th class="n">#</th><th>Item</th><th></th><th class="n">Reprovas</th><th class="n" title="Vistorias em que o item foi reprovado, entre as que avaliaram o item">% das vistorias</th></tr></thead><tbody>${R.L.map(lin).join("")}</tbody></table></div>
+    <p class="small muted ec-nota" style="margin:6px 0 0">Vistorias aprovadas ou reprovadas no período. Passe o mouse no item para ver as unidades.</p></section>`;
+}
+
 /* ---------- tela ---------- */
 const EC_FILTROS = [["todas", "Todas"], ["Aprovado", "Aprovadas"], ["Reprovado", "Reprovadas"], ["pend", "Pendentes"], ["Ausente", "Ausentes"]];
 // período no filtro do cabeçalho (gaveta dos indicadores)
@@ -163,6 +184,7 @@ function indEntregaCliente(){
   const M = ecMapa(D);
   return `<div class="ec">${ecCards(D)}
     ${D.dias.length > 1 ? `<section class="panel ec-graf"><div class="row"><h2 class="h3" style="margin:0">Vistorias por dia</h2><span class="small muted">${esc(ecPeriodoTxt(D))}</span><span class="spacer"></span>${ecLegenda(EC_ST.map(e => e.k).filter(k => D.c[k]))}</div><div class="ec-svgwrap">${ecGraficoSVG(D)}</div></section>` : ""}
+    ${ecReprovasHTML(D)}
     <div class="ec-2"><section class="panel"><h2 class="h3">Vistorias com engenheiro</h2><p class="small muted ec-nota">Só as vistorias feitas ou em andamento (o cliente compareceu).</p><div style="overflow-x:auto">${ecTabEng(D)}</div></section>
       <section class="panel"><h2 class="h3">Por responsável</h2><p class="small muted ec-nota">Quem fez a vistoria (na vistoria em duas etapas, o responsável escolhido).</p><div style="overflow-x:auto">${ecTabQuem(D)}</div></section></div>
     <section class="panel"><div class="row ec-mapa-h"><h2 class="h3" style="margin:0">Unidades</h2><span class="small muted">situação da vistoria agendada no período</span></div>${M.leg}${M.html}</section>
@@ -271,7 +293,7 @@ async function gerarPdfVistoriasCli(){
       const col = CW / 3, h1 = Math.max(par("Agendada para", v.tAg.agendamento, M, col - 4), par("Realizada em", fmtDTL(new Date(t.data)), M + col, col - 4), par("Responsável pela vistoria", nomeUsuario(t.autor), M + 2 * col, col - 4)); y += h1 + 3;
       const h2 = Math.max(par("Engenheiro / responsável técnico do cliente", v.eng ? `Sim${v.engNome ? " · " + v.engNome : ""}` : v.engInf ? "Não" : "Não informado", M, 2 * col - 4), par("Registrado no app por", t.registrado_por ? nomeUsuario(t.registrado_por) : nomeUsuario(t.autor), M + 2 * col, col - 4)); y += h2 + 4;
       // respostas e observações
-      const resp = [...(v.tIni && v.tIni.campos || []), ...(t.campos || [])].filter(z => !/engenheiro|respons[aá]vel t[eé]cnico/i.test(z.r));
+      const resp = [...(v.tIni && v.tIni.campos || []), ...(t.campos || [])].filter(z => !/engenheiro|respons[aá]vel t[eé]cnico|corrigido pelo admin/i.test(z.r));
       if(t.obs || resp.length){ espaco(10); pdf.setDrawColor(230); pdf.line(M, y, W - M, y); y += 3;
         if(t.obs){ y += txt(`Observações: ${t.obs}`, M, 9, "normal", [50, 50, 50]) + 1.5; }
         resp.forEach(z => { espaco(6); y += txt(`${z.r}: ${z.v}`, M, 9, "normal", [50, 50, 50]) + 1.5; }); y += 2; }

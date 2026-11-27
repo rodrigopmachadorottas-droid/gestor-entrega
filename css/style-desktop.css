@@ -493,7 +493,7 @@ table.list tr.sel td{background:var(--primary-xxl)}
 }
 /* celular: rolagem horizontal dentro do quadro (no celular a rolagem na página alarga os elementos fixos) */
 @media (max-width:860px){
-  .tablewrap{overflow:auto;width:100%;min-width:0;max-height:calc(100dvh - var(--tb) - 27px - env(safe-area-inset-top,0px))}
+  .tablewrap{overflow:auto;width:100%;min-width:0;max-height:calc(100vh - var(--tb) - 27px - env(safe-area-inset-top,0px));max-height:calc(100dvh - var(--tb) - 27px - env(safe-area-inset-top,0px))}
   table.grid th{top:0}
   .screen.wide{width:auto}
   .blocos{gap:10.8px}
@@ -907,7 +907,7 @@ input[type="date"]:focus{outline-color:var(--primary);border-color:var(--primary
 .tg-box svg{width:11.7px;height:11.7px;stroke-width:3}
 /* tela: popups de ação (admin) */
 .screen.pcfg{display:grid;grid-template-columns:234px minmax(0,1fr);gap:14.4px;align-items:start}
-.pc-side{display:flex;flex-direction:column;gap:2px;position:sticky;top:calc(var(--tb) + 14.4px);max-height:calc(100dvh - var(--tb) - 28.8px);overflow:auto}
+.pc-side{display:flex;flex-direction:column;gap:2px;position:sticky;top:calc(var(--tb) + 14.4px);max-height:calc(100vh - var(--tb) - 28.8px);max-height:calc(100dvh - var(--tb) - 28.8px);overflow:auto}
 .pc-gh{display:flex;align-items:center;gap:5.4px;width:100%;border:0;background:none;text-align:left;font:inherit;font-weight:700;padding:7.2px 5.4px;border-radius:5.4px;cursor:pointer;color:var(--fg)}
 .pc-gh:hover,.pc-it:hover{background:var(--hover)}
 .pc-it{display:flex;align-items:center;gap:7.2px;width:100%;border:0;background:none;text-align:left;font:inherit;padding:6.3px 7.2px 6.3px 27px;border-radius:5.4px;cursor:pointer;color:var(--fg)}
@@ -929,7 +929,7 @@ input[type="date"]:focus{outline-color:var(--primary);border-color:var(--primary
 .pc-addmenu button:disabled{opacity:.45;cursor:not-allowed}
 .pc-prev{position:sticky;top:calc(var(--tb) + 14.4px);display:flex;flex-direction:column;gap:7.2px}
 .pc-box{border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--surface)}
-.pc-box .mbody{max-height:calc(100dvh - var(--tb) - 144px);overflow:auto;pointer-events:none}
+.pc-box .mbody{max-height:calc(100vh - var(--tb) - 144px);max-height:calc(100dvh - var(--tb) - 144px);overflow:auto;pointer-events:none}
 @media (max-width:1100px){ .pc-main{grid-template-columns:1fr} .pc-prev{position:static} }
 @media (max-width:860px){ .screen.pcfg{grid-template-columns:1fr} .pc-side{position:static;max-height:none} .pc-op{grid-template-columns:1fr 32.4px} .pc-op select{grid-column:1} }
 /* tela: análise financeira */
@@ -1297,6 +1297,8 @@ table.grid td.c-st.na{background:var(--input);color:var(--fg-3,#aaa);font-weight
 .mv-del svg{width:12.6px;height:12.6px}
 .moves li:hover .mv-del,.mv-del:focus-visible{opacity:1}
 .mv-del:hover{background:var(--bad-s);color:var(--bad-t)}
+.mv-troca{margin-left:3.6px}.mv-troca:hover{background:var(--info-s);color:var(--info)}
+.troca-res{display:flex;align-items:center;gap:9px;font-weight:700}.troca-res .act{font-size:.9rem;padding:3.6px 10.8px}
 @media (hover:none){ .mv-del{opacity:.6} }
 .desf-lista{margin:0;padding-left:16.2px;display:flex;flex-direction:column;gap:4.5px;font-size:.88rem}
 .desf-tab td{padding:4.5px 7.2px;white-space:nowrap}
@@ -1335,7 +1337,16 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .ec-2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10.8px}
 .ec-2 .h3,.ec>.panel .h3{margin:0 0 7.2px}
 .ec-tab td,.ec-tab th{white-space:nowrap}
-.ec-ok-t{color:var(--ec-ok);font-weight:700}.ec-bad-t{color:var(--ec-bad);font-weight:700}
+.ec-ok-t{color:var(--ec-ok);font-weight:700}
+.ec-rp-h{flex-wrap:wrap;gap:5.4px 9px;margin-bottom:9px}
+.ec-rp-k{font-size:.82rem;color:var(--fg-2);background:var(--input);border-radius:899.1px;padding:2.7px 9px}
+.ec-rp-k b{color:var(--fg);font-size:.95rem;margin-right:2.7px}.ec-rp-k.bad b{color:var(--ec-bad)}
+.ec-rp-box{max-height:324px}
+.ec-rp-tab .ec-rp-it{white-space:normal;min-width:162px}
+.ec-rp-tab .ec-rp-bar{width:38%;min-width:81px}
+.ec-rp-bar span{display:block;height:9px;border-radius:4.5px;background:var(--ec-bad);opacity:.85}
+.ec-rp-cat{font-size:.7rem;font-weight:700;color:var(--ec-bad);border:1px solid currentColor;border-radius:3.6px;padding:0 4.5px;margin-left:3.6px;vertical-align:1px}
+.ec-rp-tab tr[data-tip]{cursor:default}.ec-bad-t{color:var(--ec-bad);font-weight:700}
 #ec-lista{max-height:378px}
 @media (max-width:1100px){.ec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ec-2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.ec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-kpi b{font-size:1.6rem}}
@@ -1401,8 +1412,10 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .ec-a4 .ec-bl-t{font-size:10.8px}.ec-a4 .ec-bl-t span{color:#666;font-size:9.9px}
 .ec-a4 .ec-leg-mapa{margin:2px 0 0;color:#333}
 .ec-a4 .a4-p{color:#222}
-@media (max-width:1100px){.ec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .ec-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1100px){.ec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* celular: 2 cards por linha e os boxes (engenheiro / responsável) um embaixo do outro */
+@media (max-width:860px){.ec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-2{grid-template-columns:minmax(0,1fr)}.ec-mapa{--ec-tw:36px}.ec-bl{max-width:100%;overflow-x:auto}}
 .ec-tab th .act{padding:2px 7.2px;font-size:.78rem}
 .ec-a4 .ec-tab th .act{font-size:9.5px;padding:1px 6.3px;border-radius:3.6px}
 .ec-a4 .ec-t{box-shadow:none;border:1px solid rgba(0,0,0,.05)}
@@ -1474,3 +1487,12 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 @media (max-width:860px){.agenda.det .side{min-height:0}}
 @media (max-width:860px){.loc-crumb{font-size:1.05rem!important}}
 @media (max-width:860px){.indhead>b,.indhead b[style]{font-size:1.02rem!important}}
+/* tablet (tela grande com toque): a rolagem para o lado fica dentro do quadro, como no celular
+   (no navegador do tablet a página mais larga que a tela alarga os popups e eles saem da tela) */
+@media (min-width:861px) and (hover:none) and (pointer:coarse){
+  .tablewrap{overflow:auto;width:100%;min-width:0;max-height:calc(100vh - var(--tb) - 27px - env(safe-area-inset-top,0px));max-height:calc(100dvh - var(--tb) - 27px - env(safe-area-inset-top,0px))}
+  table.grid th,.screen.unid table.grid th{top:0}
+  .screen.wide{width:auto}
+  .bloco .tiles{overflow-x:auto}
+  .screen.unid::before,.screen.unid::after{display:none}
+}

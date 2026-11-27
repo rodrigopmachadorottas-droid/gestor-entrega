@@ -41,10 +41,10 @@ function recalcEtapa(old,u,cfg,explicita){
   return s;
 }
 
-/* Executa uma ação numa unidade: atualiza a unidade e registra a tarefa. */
-function executarAcao(u,acao,col,o){
+// o que a ação muda na unidade (sem gravar nada): campos, repetição, agendamento e etapa explícita
+function calcAcaoUnd(u,acao,col,o){
   const cfg=obraById(u.id_obra).config;
-  const old=u.sub_etapa, p={}; let rep=null, tAg="", sub;
+  const p={}; let rep=null, tAg="", sub;
   const n=repN(u[col]);
   if(col.startsWith("rep_teste_")){
     if(acao==="liberar"){ rep=1; p[col]="Pendente 1°"; }
@@ -76,6 +76,17 @@ function executarAcao(u,acao,col,o){
   } else if(col==="entrega"){
     if(acao==="entregar") sub=11;
   }
+  return {p,rep,tAg,sub};
+}
+// como a unidade fica se a ação for feita a partir do estado base (usado para trocar o resultado)
+function estadoAposUnd(base,acao,col){
+  const u={...base}, r=calcAcaoUnd(u,acao,col,{}); Object.assign(u,r.p); u.sub_etapa=recalcEtapa(base.sub_etapa,u,obraById(u.id_obra).config,r.sub); return u;
+}
+
+/* Executa uma ação numa unidade: atualiza a unidade e registra a tarefa. */
+function executarAcao(u,acao,col,o){
+  const cfg=obraById(u.id_obra).config;
+  const old=u.sub_etapa, {p,rep,tAg,sub}=calcAcaoUnd(u,acao,col,o);
   const antes={sub_etapa:old}; Object.keys(p).forEach(k=>antes[k]=u[k]??"");
   if(col==="rep_vistoria_cliente"&&acao==="aprovar") antes.financeiro_status=u.financeiro_status??"";   // a etapa seguinte depende do financeiro
   Object.assign(u,p);
@@ -92,8 +103,8 @@ function executarAcao(u,acao,col,o){
   return t;
 }
 
-function executarAcaoAC(a,acao,col,o){
-  const old=a.sub_etapa, p={}; let rep=null, tAg="", sub;
+function calcAcaoAC(a,acao,col,o){
+  const p={}; let rep=null, tAg="", sub;
   const n=repN(a[col]);
   if(col===""){
     if(acao==="liberar"){ sub=2; p.rep_vistoria_qualidade="Pendente 1°"; rep=1; }
@@ -115,12 +126,21 @@ function executarAcaoAC(a,acao,col,o){
     else if(acao==="reprovar"){ rep=n; p[col]=`Reprovado ${n}°`; }
     else if(acao==="corrigir"){ rep=n+1; p[col]=`Pendente ${n+1}°`; sub=4; p.agendamento="Pendente"; }
   }
-  const antes={sub_etapa:old}; Object.keys(p).forEach(k=>antes[k]=a[k]??"");
-  Object.assign(a,p);
+  return {p,rep,tAg,sub};
+}
+function etapaAposAC(old,a,sub){
   let s=sub??old;
   if(old===2){ if(has(a.rep_vistoria_qualidade,"Aprovado")) s=areaDeBloco(a)?7:3; else if(has(a.rep_vistoria_qualidade,"Reprovado")) s=6; }
   if(old===3){ if(has(a.rep_vistoria_arq,"Aprovado")) s=4; else if(has(a.rep_vistoria_arq,"Reprovado")) s=6; }
   if(old===5){ if(has(a.rep_vistoria_sindico,"Aprovado")) s=7; else if(has(a.rep_vistoria_sindico,"Reprovado")) s=6; }
+  return s;
+}
+function estadoAposAC(base,acao,col){ const a={...base}, r=calcAcaoAC(a,acao,col,{}); Object.assign(a,r.p); a.sub_etapa=etapaAposAC(base.sub_etapa,a,r.sub); return a; }
+function executarAcaoAC(a,acao,col,o){
+  const old=a.sub_etapa, {p,rep,tAg,sub}=calcAcaoAC(a,acao,col,o);
+  const antes={sub_etapa:old}; Object.keys(p).forEach(k=>antes[k]=a[k]??"");
+  Object.assign(a,p);
+  const s=etapaAposAC(old,a,sub);
   a.sub_etapa=s;
   const t={id:nextId("tarefas_ac"),id_obra:a.id_obra,id_local:a.id,acao,etapa_antiga:old,etapa_nova:s,obs:o.obs||"",repeticao:rep,coluna:col,autor:o.autor,data:(o.data||new Date()).toISOString(),agendamento:tAg};
   if(o.anexos&&o.anexos.length) t.anexos=o.anexos; if(o.checklist) t.checklist=o.checklist; if(o.assinatura) t.assinatura=o.assinatura; if(o.campos&&o.campos.length) t.campos=o.campos;

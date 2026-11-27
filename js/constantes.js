@@ -1,3 +1,5 @@
+/* navegadores antigos (tablets com Chrome anterior a 2021) */
+if(!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { value(i){ i = Math.trunc(i) || 0; if(i < 0) i += this.length; return this[i]; }, writable:true, configurable:true });
 /* ================= CONSTANTES DO FLUXO ================= */
 const FASES = {1:"Produção",2:"Vistorias",3:"Entrega"};
 const ETAPAS = [

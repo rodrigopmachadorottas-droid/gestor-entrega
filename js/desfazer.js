@@ -64,6 +64,7 @@ function planoDesfazer(ctx, id, tid){
   return { reg, rem, atual, novo:s, mud, antes:Object.fromEntries(mud.map(k => [k, atual[k]])), depois:Object.fromEntries(mud.map(k => [k, s[k]])) };
 }
 function popupDesfazer(){
+  if(S.desf.troca) return popupTroca();
   const D = S.desf, P = planoDesfazer(D.ctx, D.id, D.tid); if(!P) return "";
   const nome = D.ctx === "ac" ? P.reg.descricao : `${nivel1Nome(P.reg)} · ${P.reg.unidade}`;
   const secao = t => t.coluna ? nomeCampoDesf(D.ctx, t.coluna) : D.ctx === "ac" ? "Liberação Local" : "Finalizando Unidade";
@@ -92,10 +93,69 @@ async function executarDesfazer(){
   }catch(e){ toast("Erro", "Não foi possível desfazer", /admin_desfazer/.test(String(e && e.message)) ? "Rode o 18_atualizacao_2.1.30.sql no Supabase." : msgErro(e)); if(/conflito/.test(String(e && e.message))){ S.desf = null; try{ await API.carregar(); }catch(_){} } }
   S.carregando = "";
 }
+/* ---------- TROCAR O RESULTADO (só admin) ----------
+   Apertou Reprovar em vez de Aprovar (ou o contrário) na última movimentação:
+   troca só o resultado, sem perder checklist, fotos, assinatura e campos.
+   A etapa e os status ficam como se o botão certo tivesse sido apertado.
+   No banco: admin_trocar_resultado (SQL 24). */
+IC.troca = sv('<path d="M7 4L3 8l4 4"/><path d="M3 8h13a4 4 0 014 4"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8a4 4 0 01-4-4"/>');
+function planoTroca(ctx, id, tid){
+  const P = planoDesfazer(ctx, id, tid); if(!P || P.rem.length !== 1) return null;
+  const t = P.rem[0]; if(t.acao !== "aprovar" && t.acao !== "reprovar") return null;
+  const nova = t.acao === "aprovar" ? "reprovar" : "aprovar", base = { ...P.reg, ...P.novo };
+  const fim = ctx === "ac" ? estadoAposAC(base, nova, t.coluna || "") : estadoAposUnd(base, nova, t.coluna || "");
+  const campos = ctx === "ac" ? DESF_CAMPOS_AC : DESF_CAMPOS_UND, mud = campos.filter(k => String(fim[k] ?? "") !== String(P.atual[k] ?? ""));
+  const ck = Array.isArray(t.checklist) ? t.checklist : null, rep = ck ? ck.filter(ckProb) : [];
+  const aviso = !ck ? "" : nova === "aprovar" && rep.some(x => x.cat === "construtivo") ? `O checklist tem item construtivo reprovado (${rep.filter(x => x.cat === "construtivo").map(x => x.item).join(", ")}). Normalmente o app não deixaria aprovar.`
+    : nova === "reprovar" && !rep.length ? "O checklist não tem nenhum item reprovado." : "";
+  return { reg:P.reg, t, nova, atual:P.atual, fim, mud, aviso, antes:Object.fromEntries(mud.map(k => [k, P.atual[k] ?? ""])), depois:Object.fromEntries(mud.map(k => [k, fim[k]])) };
+}
+// só a última movimentação (aprovação ou reprova) mostra o botão
+function podeTrocar(ctx, id, tid, col){
+  const T = tarefasDe(ctx, id).filter(t => t.acao !== "financeiro").sort(ordemTarefa), t = T.at(-1);
+  return !!t && t.id === tid && (t.acao === "aprovar" || t.acao === "reprovar") && (col == null || (t.coluna || "") === col);
+}
+function popupTroca(){
+  const D = S.desf, P = planoTroca(D.ctx, D.id, D.tid); if(!P) return "";
+  const nome = D.ctx === "ac" ? P.reg.descricao : `${nivel1Nome(P.reg)} · ${P.reg.unidade}`, t = P.t, ap = P.nova === "aprovar";
+  const res = a => `<span class="act ${a === "aprovar" ? "s-ok" : "s-bad"}">${a === "aprovar" ? "Aprovado" : "Reprovado"}</span>`;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="Trocar resultado"><div class="scrim" data-act="desffechar"></div><div class="box sm2">
+    <div class="mhead"><div class="t"><b class="conf-t">Trocar resultado</b><div class="small muted">${esc(nome)} · ID ${P.reg.id}</div></div><button class="iconbtn" data-act="desffechar" aria-label="Fechar">${IC.close}</button></div>
+    <div class="mbody">
+      <div class="field"><label>${esc(t.coluna ? nomeCampoDesf(D.ctx, t.coluna) : "Etapa")}${t.repeticao ? ` · ${t.repeticao}ª` : ""} · ${fmtDT(new Date(t.data))} · ${esc(nomeUsuario(t.autor))}</label>
+        <div class="troca-res">${res(t.acao)}<span>→</span>${res(P.nova)}</div></div>
+      <div class="field"><label>Como fica</label>${P.mud.length ? `<table class="list desf-tab"><tbody>${P.mud.map(k => `<tr><td>${esc(nomeCampoDesf(D.ctx, k))}</td><td class="muted">${esc(valorCampoDesf(D.ctx, k, P.atual[k]))}</td><td>→</td><td><b>${esc(valorCampoDesf(D.ctx, k, P.fim[k]))}</b></td></tr>`).join("")}</tbody></table>` : `<span class="small muted">Nenhum campo muda; só o resultado no histórico.</span>`}</div>
+      ${P.aviso ? `<div class="aviso-box">${esc(P.aviso)}</div>` : ""}
+      <span class="small muted">Checklist, fotos, assinatura, campos e observações ficam como estão. O histórico mostra que o resultado foi corrigido pelo admin.</span></div>
+    <div class="mfoot"><button class="btn ghost" data-act="desffechar">Cancelar</button><button class="btn ${ap ? "ok" : "bad"}" data-act="trocaok">Trocar para ${ap ? "Aprovado" : "Reprovado"}</button></div></div></div>`;
+}
+async function executarTroca(){
+  const D = S.desf, P = planoTroca(D.ctx, D.id, D.tid); if(!P) return;
+  if(API.ocupado || (API.fila && API.fila.length)){ toast("Aviso", "Espere terminar de salvar", "Tente de novo em alguns segundos."); return; }
+  S.carregando = "Trocando o resultado..."; render();
+  try{
+    let novo;
+    if(!MODO_DEMO){ const { data, error } = await sb.rpc("admin_trocar_resultado", { p_tipo:D.ctx === "ac" ? "area" : "unidade", p_id:P.reg.id, p_tarefa:P.t.id, p_antes:P.antes, p_depois:P.depois }); if(error) throw error; novo = normTarefa(data); }
+    else novo = { ...P.t, id:nextId(D.ctx === "ac" ? "tarefas_ac" : "tarefas"), acao:P.nova, etapa_nova:P.fim.sub_etapa,
+      campos:[...(P.t.campos || []), { r:"Resultado corrigido pelo admin", v:`${P.nova === "aprovar" ? "Reprovado → Aprovado" : "Aprovado → Reprovado"} · ${REAL_USER} · ${fmtDT(new Date())}` }] };
+    const L = D.ctx === "ac" ? DB.tarefas_ac : DB.tarefas, i = L.indexOf(P.t);
+    if(D.ctx !== "ac") (DB.laudos || []).forEach(l => { if(l.id_tarefa === P.t.id) l.id_tarefa = novo.id; });
+    if(i >= 0) L[i] = novo; else L.push(novo);
+    Object.assign(P.reg, P.depois);
+    if(MODO_DEMO) salvarLocal();
+    S.desf = null; toast("Sucesso", `Resultado trocado para ${P.nova === "aprovar" ? "Aprovado" : "Reprovado"}`, P.mud.includes("sub_etapa") ? `Etapa: ${valorCampoDesf(D.ctx, "sub_etapa", P.fim.sub_etapa)}` : "");
+  }catch(e){ toast("Erro", "Não foi possível trocar o resultado", /admin_trocar/.test(String(e && e.message)) ? "Rode o 24_atualizacao_2.1.45.sql no Supabase." : msgErro(e)); if(/conflito|nao_ultima/.test(String(e && e.message))){ S.desf = null; try{ await API.carregar(); }catch(_){} } }
+  S.carregando = "";
+}
+
 // botão no histórico (só para admin de verdade, não na simulação de outro usuário)
-const btnDesfazer = (ctx, m, id) => m.tid != null && souAdminReal() && S.user === REAL_USER ? `<button class="mv-del" data-act="desfazer" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Desfazer a partir daqui (tarefa ${m.tid})" aria-label="Desfazer esta movimentação">${IC.undo}</button>` : "";
+const btnDesfazer = (ctx, m, id, col) => m.tid == null || !souAdminReal() || S.user !== REAL_USER ? "" :
+  (podeTrocar(ctx, id, m.tid, col) ? `<button class="mv-del mv-troca" data-act="trocares" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Trocar resultado (apertou o botão errado)" aria-label="Trocar o resultado desta movimentação">${IC.troca}</button>` : "")
+  + `<button class="mv-del" data-act="desfazer" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Desfazer a partir daqui (tarefa ${m.tid})" aria-label="Desfazer esta movimentação">${IC.undo}</button>`;
 Object.assign(ACOES_EXTRA, {
   desfazer(el, id, e){ if(e) e.stopPropagation(); S.desf = { ctx:el.dataset.ctx, id, tid:+el.dataset.tid }; },
+  trocares(el, id, e){ if(e) e.stopPropagation(); S.desf = { ctx:el.dataset.ctx, id, tid:+el.dataset.tid, troca:true }; },
+  trocaok(){ return executarTroca(); },
   desffechar(){ S.desf = null; },
   desfok(){ return executarDesfazer(); }
 });
