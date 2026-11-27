@@ -20,6 +20,7 @@ function horariosDia(obraId,dk,cfgId){
 function ocupacao(obraId,agStr,exceto){ return DB.unidades.filter(u=>u.id_obra===obraId&&u.agendamento===agStr&&u.id!==exceto).length; }
 
 // depois da vistoria do cliente aprovada, o financeiro decide: Liberado → Entrega das Chaves, Bloqueado → Negociação, Pendente → espera na Análise
+const AUSENTE_MIN=90;   // minutos depois do horário marcado para o RC poder marcar Cliente ausente
 const etapaPorFin=st=>st==="Liberado"?10:st==="Bloqueado"?9:8;
 // vistoria do cliente "Em andamento": o RC iniciou (informou quem da obra faz) e ainda não concluiu
 function inicioVistCli(u,T){
@@ -197,10 +198,10 @@ function secoesUnidade(u,user,fases){
   if(fases.f2 && secaoVisivel(user,"rc") && !blank(u.agendamento)){
     const acts=[];
     if(u.agendamento==="Pendente"&&can(user,"rc")) acts.push({a:"agendar",l:"Agendar",k:"info",abre:"agenda"});
-    // até o horário marcado dá para cancelar; depois dele, só "Cliente ausente" (se a vistoria não foi iniciada)
+    // até o horário marcado dá para cancelar; "Cliente ausente" só 1h30 depois do horário (se a vistoria não foi iniciada)
     if(u.sub_etapa===6&&has(u.rep_vistoria_cliente,"Pendente")&&can(user,"rc")){ const dt=parseAg(u.agendamento);
       if(!dt||dt>new Date()) acts.push({a:"cancelar",l:"Cancelar agendamento",k:"dark"});
-      else if(!inicioVistCli(u,T)) acts.push({a:"ausente",l:"Cliente ausente",k:"bad"}); }
+      else if(!inicioVistCli(u,T)&&Date.now()-dt>=AUSENTE_MIN*60000) acts.push({a:"ausente",l:"Cliente ausente",k:"bad"}); }
     const mv=T.filter(t=>t.coluna==="agendamento"||(t.etapa_nova===5&&t.acao==="aprovar")||(t.coluna===""&&t.etapa_nova===5)||(t.coluna==="rep_vistoria_cliente"&&t.acao==="corrigir")).map(t=>{
       if(t.coluna==="agendamento") return t.acao==="agendar"?mov(t,"ok",`agendou a vistoria com o cliente para ${t.agendamento}.`):t.acao==="ausente"?mov(t,"bad","informou que o cliente não compareceu à vistoria (cliente ausente). Precisa agendar de novo."):mov(t,"neutral","cancelou o agendamento.");
       if(t.acao==="corrigir") return mov(t,"primary","ajustou os apontamentos do cliente e liberou para agendamento novamente.");
@@ -231,8 +232,9 @@ function secoesUnidade(u,user,fases){
     S.push({key:"negociacao",col:"negociacao",titulo:"Negociação Financeira",status:u.sub_etapa===9?"Pendente":"Concluído",moves:mv,acts,
       aviso:u.sub_etapa===9?`Financeiro bloqueado: ${u.financeiro_motivo||"sem motivo"}.`:""});
   }
-  if(fases.f3 && u.sub_etapa>=10 && secaoVisivel(user,"rc","financeiro")){
-    const acts=[]; if(u.sub_etapa===10&&can(user,"rc")) acts.push({a:"entregar",l:"Entregar chaves",k:"ok"});
+  // Entrega das Chaves: quem fez a vistoria com o cliente (Obra ou Qualidade) entrega as chaves
+  if(fases.f3 && u.sub_etapa>=10 && secaoVisivel(user,"obra","qualidade","rc","financeiro")){
+    const acts=[]; if(u.sub_etapa===10&&can(user,"obra","qualidade")) acts.push({a:"entregar",l:"Entregar chaves",k:"ok"});
     const mv=T.filter(t=>t.coluna==="entrega"||(t.etapa_nova===10&&t.etapa_antiga!==10)).map(t=>t.coluna==="entrega"?mov(t,"ok","entregou as chaves ao cliente. Unidade concluída.")
       :mov(t,"info",t.coluna==="financeiro"?"liberou o financeiro e a unidade foi para a entrega das chaves.":"aprovou a vistoria com o cliente (financeiro liberado) e liberou a entrega das chaves."));
     S.push({key:"entrega",col:"entrega",titulo:"Entrega das Chaves",status:u.sub_etapa===10?"Pendente":"Concluído",moves:mv,acts});

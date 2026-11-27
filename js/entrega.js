@@ -98,9 +98,11 @@ const ecLegenda = (ks, cnt) => `<div class="ec-leg">${EC_ST.filter(e => ks.inclu
 
 /* ---------- caixas (tela e resumo) ---------- */
 const ecTh = (k, rot) => `<th class="n"><span class="act ${k === "Aprovado" ? "s-ok" : k === "Reprovado" ? "s-bad" : "s-info"}" style="min-width:0">${rot || k}</span></th>`;
-function ecTabEng(D){
+// tooltip das vistorias em andamento: unidade, quem está fazendo e o engenheiro do cliente
+const ecTipAndamento = L => L.filter(v => v.st === "Em andamento").map(v => `${nivel1Nome(v.u)} · ${v.u.unidade}: ${v.quem ? nomeUsuario(v.quem) : "sem responsável"}${v.eng ? ` · eng. ${v.engNome || "sim"}` : ""}`).join("\n");
+function ecTabEng(D, pdf){
   const tot = { c:D.cF, L:D.F };
-  const lin = (rot, e, tag) => `<tr${tag ? ` class="${tag}"` : ""}><td>${rot}</td>${EC_FEITAS.map(k => `<td class="n">${e.c[k] || (tag ? 0 : "")}</td>`).join("")}<td class="n"><b>${e.L.length}</b>${tag ? "" : ` <span class="muted small">${ecPct(e.L.length, D.F.length)}</span>`}</td><td class="n">${ecTaxa(e.c)}</td></tr>`;
+  const lin = (rot, e, tag) => `<tr${tag ? ` class="${tag}"` : ""}><td>${rot}</td>${EC_FEITAS.map(k => `<td class="n"${k === "Em andamento" && e.c[k] && !pdf ? ` data-tip="${esc(ecTipAndamento(e.L))}" tabindex="0" style="cursor:help;text-decoration:underline dotted"` : ""}>${e.c[k] || (tag ? 0 : "")}</td>`).join("")}<td class="n"><b>${e.L.length}</b>${tag ? "" : ` <span class="muted small">${ecPct(e.L.length, D.F.length)}</span>`}</td><td class="n">${ecTaxa(e.c)}</td></tr>`;
   return `<table class="list ec-tab"><thead><tr><th>Engenheiro</th>${ecTh("Aprovado")}${ecTh("Reprovado")}${ecTh("Em andamento")}<th class="n">Total</th><th class="n" title="Aprovadas entre as concluídas (aprovadas + reprovadas)">Aprovação</th></tr></thead>
     <tbody>${D.eng.map(e => lin(e.rot, e)).join("")}</tbody><tfoot>${lin("Total", tot, "tot")}</tfoot></table>`;
 }
@@ -204,7 +206,7 @@ function ecPaginasA4(D){
   const M = ecMapa(D, true), rod = `<footer class="a4-f">Gestor de Entrega · gerado em ${fmtDTL(new Date())} por ${esc(nomeUsuario(REAL_USER))}</footer>`;
   const p1 = `<section class="ec-a4">${ecCabA4(D, "Vistorias com o cliente · resumo")}${ecCards(D, true)}
     ${D.dias.length > 1 ? `<div class="a4-sec"><div class="a4-st"><b>Vistorias por dia</b>${ecLegenda(EC_ST.map(e => e.k).filter(k => D.c[k]))}</div>${ecGraficoSVG(D, true)}</div>` : ""}
-    <div class="a4-sec"><div class="a4-st"><b>Vistorias com engenheiro</b><span>Só as vistorias feitas ou em andamento · aprovação = aprovadas entre as concluídas</span></div>${ecTabEng(D)}</div>
+    <div class="a4-sec"><div class="a4-st"><b>Vistorias com engenheiro</b><span>Só as vistorias feitas ou em andamento · aprovação = aprovadas entre as concluídas</span></div>${ecTabEng(D, true)}</div>
     <div class="a4-sec"><div class="a4-st"><b>Por responsável pela vistoria</b></div>${ecTabQuem(D)}</div>
     ${prob.length ? `<div class="a4-sec"><div class="a4-st"><b>Reprovadas, ausentes e pendentes (${prob.length})</b></div><table class="list ec-tab a4-lista"><thead><tr><th>Horário</th><th>Unidade</th><th>Cliente</th><th>Resultado</th><th>Responsável</th><th>Eng.</th></tr></thead><tbody>${prob.slice(0, MAXL).map(linha).join("")}</tbody></table>${prob.length > MAXL ? `<p class="a4-m">+ ${prob.length - MAXL} unidade(s): veja a lista completa no app.</p>` : ""}</div>` : ""}
     ${rod}</section>`;

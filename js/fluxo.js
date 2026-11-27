@@ -109,7 +109,7 @@ function fxDefsArea(){
 const FX_CARGO_UND = { lib:[["obra"], "Obra"], esgoto:[["instalacoes"], "Instalações"], aguafria:[["instalacoes"], "Instalações"], eletrico:[["instalacoes"], "Instalações"],
   dreno:[["instalacoes"], "Instalações"], gas:[["instalacoes"], "Instalações"], fin:[["obra"], "Obra"], vq:[["qualidade"], "Qualidade"], c13:[["obra"], "Obra"],
   previa:[["qualidade"], "Qualidade"], c11:[["obra"], "Obra"], ag:[["rc"], "RC"], c7:[["obra"], "Obra"], vc:[["qualidade", "obra"], "Qualidade · Obra"],
-  neg:[["financeiro"], "Financeiro"], chaves:[["rc"], "RC"] };
+  neg:[["financeiro"], "Financeiro"], chaves:[["obra", "qualidade"], "Obra · Qualidade"] };
 const FX_CARGO_AC = { lib:[["obra"], "Obra"], vq:[["qualidade"], "Qualidade"], arq:[["arquitetura"], "Arquitetura"], ag:[["rc"], "RC"], sind:[["qualidade"], "Qualidade"], corr:[["obra"], "Obra"] };
 
 function fxSvg(tipo, escala){

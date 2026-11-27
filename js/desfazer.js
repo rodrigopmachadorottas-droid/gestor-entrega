@@ -65,6 +65,7 @@ function planoDesfazer(ctx, id, tid){
 }
 function popupDesfazer(){
   if(S.desf.troca) return popupTroca();
+  if(S.desf.remIni) return popupRemoverIni();
   const D = S.desf, P = planoDesfazer(D.ctx, D.id, D.tid); if(!P) return "";
   const nome = D.ctx === "ac" ? P.reg.descricao : `${nivel1Nome(P.reg)} · ${P.reg.unidade}`;
   const secao = t => t.coluna ? nomeCampoDesf(D.ctx, t.coluna) : D.ctx === "ac" ? "Liberação Local" : "Finalizando Unidade";
@@ -148,12 +149,53 @@ async function executarTroca(){
   S.carregando = "";
 }
 
+/* ---------- REMOVER INICIAR DUPLICADO (só admin) ----------
+   Duas pessoas tocaram em Iniciar vistoria na mesma vistoria (ex.: o responsável
+   estava sem internet e não viu que o RC já tinha iniciado). Remove só aquela
+   movimentação, sem desfazer as que vieram depois. O Iniciar não muda nenhum
+   campo da unidade, então nada mais muda. Usa admin_desfazer_tarefas (SQL 18). */
+IC.lixo = IC.trash || sv('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>');
+function podeRemoverIni(ctx, id, tid){
+  if(ctx === "ac") return false;
+  const t = DB.tarefas.find(x => x.id === tid); if(!t || t.acao !== "iniciar" || t.coluna !== "rep_vistoria_cliente") return false;
+  return DB.tarefas.some(x => x.id !== tid && x.id_unidade === id && x.acao === "iniciar" && x.coluna === "rep_vistoria_cliente" && x.repeticao === t.repeticao);
+}
+function popupRemoverIni(){
+  const D = S.desf, t = DB.tarefas.find(x => x.id === D.tid), u = DB.unidades.find(x => x.id === D.id); if(!t || !u) return "";
+  const outros = DB.tarefas.filter(x => x.id !== t.id && x.id_unidade === u.id && x.acao === "iniciar" && x.coluna === "rep_vistoria_cliente" && x.repeticao === t.repeticao);
+  const temLaudo = (DB.laudos || []).some(l => l.id_tarefa === t.id);
+  const lin = x => `<li><b class="tnum">${fmtDT(new Date(x.data))}</b> · ${esc(nomeUsuario(x.autor))} iniciou · responsável: ${esc(nomeUsuario(x.responsavel || ""))}</li>`;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="Remover início duplicado"><div class="scrim" data-act="desffechar"></div><div class="box sm2">
+    <div class="mhead"><div class="t"><b class="conf-t">Remover início duplicado</b><div class="small muted">${esc(nivel1Nome(u))} · ${esc(u.unidade)} · ${t.repeticao || 1}ª vistoria</div></div><button class="iconbtn" data-act="desffechar" aria-label="Fechar">${IC.close}</button></div>
+    <div class="mbody">
+      <div class="field"><label>Vai ser removida</label><ul class="desf-lista">${lin(t)}</ul></div>
+      <div class="field"><label>Continua${outros.length > 1 ? "m" : ""}</label><ul class="desf-lista">${outros.map(lin).join("")}</ul></div>
+      ${temLaudo ? `<div class="aviso-box">Este início registrou um laudo de engenheiro pendente; ele sai junto.</div>` : ""}
+      <span class="small muted">Só esta movimentação sai do histórico. A etapa e o resto do histórico não mudam. Uma cópia fica guardada no Supabase (tabela tarefas_desfeitas).</span></div>
+    <div class="mfoot"><button class="btn ghost" data-act="desffechar">Cancelar</button><button class="btn bad" data-act="reminiok">Remover</button></div></div></div>`;
+}
+async function executarRemoverIni(){
+  const D = S.desf; if(!podeRemoverIni(D.ctx, D.id, D.tid)) return;
+  if(API.ocupado || (API.fila && API.fila.length)){ toast("Aviso", "Espere terminar de salvar", "Tente de novo em alguns segundos."); return; }
+  S.carregando = "Removendo..."; render();
+  try{
+    if(!MODO_DEMO){ const { error } = await sb.rpc("admin_desfazer_tarefas", { p_tipo:"unidade", p_id:D.id, p_tarefas:[D.tid], p_antes:{}, p_depois:{} }); if(error) throw error; }
+    DB.tarefas = DB.tarefas.filter(t => t.id !== D.tid); DB.laudos = (DB.laudos || []).filter(l => l.id_tarefa !== D.tid);
+    if(MODO_DEMO) salvarLocal();
+    S.desf = null; toast("Sucesso", "Início duplicado removido", "");
+  }catch(e){ toast("Erro", "Não foi possível remover", msgErro(e)); }
+  S.carregando = "";
+}
+
 // botão no histórico (só para admin de verdade, não na simulação de outro usuário)
 const btnDesfazer = (ctx, m, id, col) => m.tid == null || !souAdminReal() || S.user !== REAL_USER ? "" :
-  (podeTrocar(ctx, id, m.tid, col) ? `<button class="mv-del mv-troca" data-act="trocares" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Trocar resultado (apertou o botão errado)" aria-label="Trocar o resultado desta movimentação">${IC.troca}</button>` : "")
+  (podeRemoverIni(ctx, id, m.tid) ? `<button class="mv-del" data-act="remini" data-id="${id}" data-tid="${m.tid}" title="Remover só este início (duplicado)" aria-label="Remover este início duplicado">${IC.lixo}</button>` : "")
+  + (podeTrocar(ctx, id, m.tid, col) ? `<button class="mv-del mv-troca" data-act="trocares" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Trocar resultado (apertou o botão errado)" aria-label="Trocar o resultado desta movimentação">${IC.troca}</button>` : "")
   + `<button class="mv-del" data-act="desfazer" data-ctx="${ctx}" data-id="${id}" data-tid="${m.tid}" title="Desfazer a partir daqui (tarefa ${m.tid})" aria-label="Desfazer esta movimentação">${IC.undo}</button>`;
 Object.assign(ACOES_EXTRA, {
   desfazer(el, id, e){ if(e) e.stopPropagation(); S.desf = { ctx:el.dataset.ctx, id, tid:+el.dataset.tid }; },
+  remini(el, id, e){ if(e) e.stopPropagation(); S.desf = { ctx:"und", id, tid:+el.dataset.tid, remIni:true }; },
+  reminiok(){ return executarRemoverIni(); },
   trocares(el, id, e){ if(e) e.stopPropagation(); S.desf = { ctx:el.dataset.ctx, id, tid:+el.dataset.tid, troca:true }; },
   trocaok(){ return executarTroca(); },
   desffechar(){ S.desf = null; },

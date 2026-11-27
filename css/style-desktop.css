@@ -885,7 +885,7 @@ input[type="date"]:focus{outline-color:var(--primary);border-color:var(--primary
 .mbody>.field+.field,.mbody>.field+.engbox,.mbody>.engbox+.field{margin-top:3.6px}
 .ag-campos{display:flex;flex-direction:column;gap:10.8px;border-top:1px solid var(--border);padding-top:10.8px}
 /* tooltip */
-.tip{position:fixed;z-index:200;max-width:252px;background:#2b2a29;color:#fff;font-size:.82rem;line-height:1.4;padding:8.1px 10.8px;border-radius:8.1px;box-shadow:0 7.2px 21.6px rgba(0,0,0,.25);pointer-events:none;opacity:0;transform:translateY(3.6px);transition:opacity .12s,transform .12s;top:0;left:0}
+.tip{position:fixed;z-index:200;max-width:252px;background:#2b2a29;color:#fff;font-size:.82rem;line-height:1.4;padding:8.1px 10.8px;border-radius:8.1px;box-shadow:0 7.2px 21.6px rgba(0,0,0,.25);pointer-events:none;white-space:pre-line;opacity:0;transform:translateY(3.6px);transition:opacity .12s,transform .12s;top:0;left:0}
 .tip.on{opacity:1;transform:none}
 .tip::after{content:"";position:absolute;left:var(--ax,50%);top:100%;border:5.4px solid transparent;border-top-color:#2b2a29;transform:translateX(-50%)}
 .tip.baixo::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#2b2a29}
@@ -1496,3 +1496,7 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
   .bloco .tiles{overflow-x:auto}
   .screen.unid::before,.screen.unid::after{display:none}
 }
+
+/* popup da unidade: cliente embaixo do nome da unidade */
+.und-cli{display:flex;align-items:center;gap:5.4px;flex-wrap:wrap;margin-top:5.4px;font-size:.95rem}
+.und-cli svg{width:14.4px;height:14.4px;color:var(--fg-2);flex:none}
