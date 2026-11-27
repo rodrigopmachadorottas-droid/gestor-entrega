@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.49";
+const VERSAO="v2.1.50";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -279,7 +279,7 @@ function drawerUnidades(){
 function popupUnidade(){
   const x=DB.unidades.find(u=>u.id===S.popup.id), u=ME();
   const secs=secoesUnidade(x,u,S.fil);
-  const cl=clienteById(x.id_cliente), cliH=cl?`<div class="und-cli">${IC.user}<b>${esc(tituloCase(cl.nome))}</b>${cl.telefone?`<a class="muted tnum" href="tel:${esc(String(cl.telefone).replace(/\D/g,""))}">${esc(fmtTel(cl.telefone))}</a>`:""}</div>`:"";
+  const cl=clienteById(x.id_cliente), cliH=cl?`<div class="und-cli">${IC.user}<b>${esc(tituloCase(cl.nome))}</b></div>`:"";
   const fst=finStatus(x), fin=fst?`<div class="row" style="margin-top:7.2px">${pill("Financeiro "+fst).replace("s-neutral","s-"+(fst==="Liberado"?"ok":fst==="Bloqueado"?"bad":"warn"))}<span class="muted">${esc(x.financeiro_motivo)}</span></div>`:"";
   if(S.ag&&S.ag.id===x.id) return `<div class="modal" role="dialog" aria-modal="true" aria-label="Agendar vistoria"><div class="scrim" data-act="fecharpop"></div><div class="box tall">${agendaTab()}</div></div>`;
   return `<div class="modal" role="dialog" aria-modal="true" aria-label="Unidade ${esc(x.unidade)}"><div class="scrim" data-act="fecharpop"></div><div class="box tall">
