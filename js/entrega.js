@@ -116,8 +116,8 @@ function ecCards(D, pdf){
   const c = D.c, ag = D.V.length, eng = D.F.filter(v => v.eng).length, feitas = c.Aprovado + c.Reprovado;
   const k = (cls, rot, n, sub) => `<div class="${pdf ? "a4-k" : "ec-kpi"} ${cls}"><span>${rot}</span><b class="tnum">${n}</b><small>${sub}</small></div>`;
   return `<div class="${pdf ? "a4-ks" : "ec-kpis"}">${k("", "Vistorias agendadas", ag, `${feitas + c["Em andamento"]} compareceram · ${c.Ausente} ausente${c.Ausente === 1 ? "" : "s"}`)}
-    ${k("ok", "Aprovadas", c.Aprovado, `${ecPct(c.Aprovado, ag)} das agendadas`)}
-    ${k("bad", "Reprovadas", c.Reprovado, `${ecPct(c.Reprovado, ag)} das agendadas`)}
+    ${k("ok", "Aprovadas", c.Aprovado, `${ecPct(c.Aprovado, feitas)} das ${feitas} vistorias feitas`)}
+    ${k("bad", "Reprovadas", c.Reprovado, `${ecPct(c.Reprovado, feitas)} das ${feitas} vistorias feitas`)}
     ${k("pend", "Pendentes", c.Pendente + c["Em andamento"], c["Em andamento"] ? `${c["Em andamento"]} em andamento · ${c.Pendente} sem resultado` : "sem resultado ainda")}
     ${k("aus", "Clientes ausentes", c.Ausente, `${ecPct(c.Ausente, ag)} das agendadas`)}
     ${k("eng", "Com engenheiro", eng, `${ecPct(eng, D.F.length)} das vistorias feitas`)}</div>`;
