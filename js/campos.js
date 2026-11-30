@@ -119,7 +119,7 @@ function camposHTML(def, F, ctx){
         ${v === "Sim" && c.textoSim ? `<div class="field"><label for="${id}-t">${esc(c.textoSim)}</label><input class="inp" id="${id}-t" data-cft="${c.id}" value="${esc(F.snt[c.id] || "")}"></div>` : ""}
         ${v === "Sim" && c.laudo && ctx === "und" ? `<span class="small muted">Fica um laudo pendente de envio, que o RC acompanha em Laudos.</span>` : ""}</div>`; }
     if(c.tipo === "anexo") return `<div class="field"><label>${esc(c.rotulo)}${ob}</label><div class="anxarea">${F.anexos.length ? `<ul>${F.anexos.map((a, i) => `<li>${IC.clip}<span>${esc(a.nome)}</span><span class="muted small">${Math.max(1, Math.round(a.tam / 1024))} KB</span><button class="x" data-act="anxdel" data-i="${i}" aria-label="Remover ${esc(a.nome)}">×</button></li>`).join("")}</ul>` : `<span>${c.obrig ? "Anexe pelo menos um arquivo." : "Você não anexou nada, mas pode fazer isso se precisar."}</span>`}
-        <label class="anxbtn">${IC.clip}Anexar arquivos<input type="file" id="conf-file" multiple hidden></label></div></div>`;
+        <span class="anx-bts"><label class="anxbtn">${IC.camera}Tirar foto<input type="file" id="conf-foto" accept="image/*" capture="environment" hidden></label><label class="anxbtn">${IC.clip}Anexar arquivos<input type="file" id="conf-file" multiple hidden></label></span></div></div>`;
     if(c.tipo === "assinatura"){ const cli = ctx === "und" && S.conf ? S.conf.cliente : "";
       return `<div class="sigwrap"><div class="row"><b>${esc(c.rotulo)}${cli ? ` · ${esc(cli)}` : ""}${ob}</b><span class="spacer"></span><button class="btn sm ghost" data-act="siglimpar">Limpar</button></div>
         <canvas id="sig" class="sig" aria-label="Área para assinar"></canvas><span class="small muted">Assine com o dedo ou com a caneta do tablet.</span></div>`; }
@@ -389,4 +389,4 @@ function atualizarPrevPcfg(){
   const def = rascCampos(S.pcfg.sel) || camposBase(S.pcfg.sel);
   box.innerHTML = prevHTML(def);
 }
-const prevHTML = def => camposHTML(def, S.pcfg.prev || formVazio(), "prev").replace(/data-act="[^"]*"/g, "").replace(/ id="(sig|conf-file|cf-[^"]*)"/g, "") || `<span class="small muted">Sem campos: a ação acontece direto, sem este popup.</span>`;
+const prevHTML = def => camposHTML(def, S.pcfg.prev || formVazio(), "prev").replace(/data-act="[^"]*"/g, "").replace(/ id="(sig|conf-file|conf-foto|cf-[^"]*)"/g, "") || `<span class="small muted">Sem campos: a ação acontece direto, sem este popup.</span>`;

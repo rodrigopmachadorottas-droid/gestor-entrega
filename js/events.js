@@ -214,7 +214,7 @@ document.addEventListener("change",e=>{
   if(t.id==="foto-obra"&&t.files[0]){ const f=t.files[0]; t.value=""; S.carregando="Enviando a foto da obra..."; render();
     API.trocarFotoObra(OBRA(),f).then(()=>toast("Sucesso","Foto da obra atualizada")).catch(err=>toast("Erro","Não foi possível trocar a foto",msgErro(err))).finally(()=>{ S.carregando=""; render(); }); return; }
   if(t.id==="laudo-file"&&S.laudoRec){ S.laudoRec.arq=t.files[0]||null; render(); return; }
-  if(t.id==="conf-file"&&formAtual()){ const F=formAtual(); [...t.files].forEach(f=>{ if(f.size>20*1024*1024){ toast("Erro","Arquivo muito grande",f.name+" passa de 20 MB"); return; } F.anexos.push({nome:f.name,tam:f.size,file:f}); }); t.value=""; render(); return; }
+  if((t.id==="conf-file"||t.id==="conf-foto")&&formAtual()){ const F=formAtual(); [...t.files].forEach(f=>{ if(f.size>20*1024*1024){ toast("Erro","Arquivo muito grande",f.name+" passa de 20 MB"); return; } F.anexos.push({nome:f.name,tam:f.size,file:f}); }); t.value=""; render(); return; }
   if(t.dataset.conf&&S.conf){ S.conf[t.dataset.conf]=t.value; return; }
   if(t.dataset.hi){ S.homeInd.etapa=t.value; render(); return; }
   if(t.dataset.fil){ S.fil[t.dataset.fil]=t.checked; render(); return; }

@@ -93,7 +93,7 @@ function executarAcao(u,acao,col,o){
   Object.assign(u,p);
   u.sub_etapa=recalcEtapa(old,u,cfg,sub);
   const t={id:nextId("tarefas"),id_obra:u.id_obra,id_unidade:u.id,acao:acao==="aprovarDireto"?"finalizar":acao,
-    etapa_antiga:old,etapa_nova:u.sub_etapa,obs:o.obs||"",repeticao:rep,coluna:col,autor:o.autor,data:(o.data||new Date()).toISOString(),agendamento:tAg};
+    etapa_antiga:old,etapa_nova:u.sub_etapa,obs:o.obs||"",repeticao:rep,coluna:col,autor:o.autor,data:(o.data||agoraSrv()).toISOString(),agendamento:tAg};
   // RC registra a vistoria: no Iniciar fica quem da obra vai fazer; na conclusão, conta para essa pessoa e guarda quem registrou no app
   if(o.responsavel){ if(acao==="iniciar") t.responsavel=o.responsavel; else if(o.responsavel!==o.autor){ t.autor=o.responsavel; t.registrado_por=o.autor; } }
   if(o.anexos&&o.anexos.length) t.anexos=o.anexos; if(o.checklist) t.checklist=o.checklist; if(o.assinatura) t.assinatura=o.assinatura; if(o.campos&&o.campos.length) t.campos=o.campos;
@@ -143,7 +143,7 @@ function executarAcaoAC(a,acao,col,o){
   Object.assign(a,p);
   const s=etapaAposAC(old,a,sub);
   a.sub_etapa=s;
-  const t={id:nextId("tarefas_ac"),id_obra:a.id_obra,id_local:a.id,acao,etapa_antiga:old,etapa_nova:s,obs:o.obs||"",repeticao:rep,coluna:col,autor:o.autor,data:(o.data||new Date()).toISOString(),agendamento:tAg};
+  const t={id:nextId("tarefas_ac"),id_obra:a.id_obra,id_local:a.id,acao,etapa_antiga:old,etapa_nova:s,obs:o.obs||"",repeticao:rep,coluna:col,autor:o.autor,data:(o.data||agoraSrv()).toISOString(),agendamento:tAg};
   if(o.anexos&&o.anexos.length) t.anexos=o.anexos; if(o.checklist) t.checklist=o.checklist; if(o.assinatura) t.assinatura=o.assinatura; if(o.campos&&o.campos.length) t.campos=o.campos;
   DB.tarefas_ac.push(t);
   aoAcao({tipo:"area",reg:a,acao,col,antes,depois:{...p,sub_etapa:a.sub_etapa},tarefa:t});
@@ -218,7 +218,9 @@ function secoesUnidade(u,user,fases){
     const podeConcluir=cfg.rcVistoria?!!ini&&(can(user,"admin","rc")||user.login===ini.responsavel):can(user,...quem);
     if(has(v,"Pendente")&&agendado&&podeConcluir){ acts.push({a:"aprovar",l:"Aprovar",k:"ok"}); acts.push({a:"reprovar",l:"Reprovar",k:"bad"}); }
     if(has(v,"Reprovado")&&can(user,"obra")) acts.push({a:"corrigir",l:"Corrigir",k:"primary"});
-    const mv=T.filter(t=>t.coluna==="rep_vistoria_cliente"||(t.coluna==="agendamento"&&t.acao==="agendar")).map(t=>t.coluna==="agendamento"?mov(t,"info",`agendou a ${t.repeticao}ª vistoria com o cliente para ${t.agendamento}.`)
+    // agendamento: só o último de cada vistoria (1ª, 2ª...); os cancelados e remarcados ficam no box Agendamento com Cliente
+    const ultAg=new Map(); T.filter(t=>t.coluna==="agendamento"&&t.acao==="agendar").forEach(t=>ultAg.set(t.repeticao||1,t.id));
+    const mv=T.filter(t=>t.coluna==="rep_vistoria_cliente"||(t.coluna==="agendamento"&&t.acao==="agendar"&&ultAg.get(t.repeticao||1)===t.id)).map(t=>t.coluna==="agendamento"?mov(t,"info",`agendou a ${t.repeticao}ª vistoria com o cliente para ${t.agendamento}.`)
       :t.acao==="iniciar"?mov(t,"info",`iniciou a ${t.repeticao?t.repeticao+"ª ":""}vistoria com o cliente e informou o responsável pela vistoria: ${nomeUsuario(t.responsavel||"")}.`):movVist(t));
     S.push({key:"rep_vistoria_cliente",col:"rep_vistoria_cliente",titulo:"Vistoria do Cliente",status:ini?"Em andamento":v,moves:mv,acts,aviso:[has(v,"Pendente")&&!agendado?"Aguardando agendamento pelo RC.":"",ini?`Em andamento desde ${fmtDT(new Date(ini.data))} · responsável: ${nomeUsuario(ini.responsavel||"")}.`:"",...(DB.laudos||[]).filter(L=>L.id_unidade===u.id).map(L=>L.status==="pendente"?`Laudo do engenheiro (${L.engenheiro||"responsável do cliente"}) pendente de envio desde ${fmtData(new Date(L.criado_em))}.`:`Laudo do engenheiro recebido em ${fmtData(new Date(L.recebido_em))}.`)].filter(Boolean).join(" ")});
   }

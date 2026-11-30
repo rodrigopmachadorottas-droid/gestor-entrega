@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.51";
+const VERSAO="v2.1.53";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -166,8 +166,11 @@ function painelAdmin(){
 
 /* ================= TELA: UNIDADES ================= */
 // "101" acha em todos os blocos; "A101", "a 101" ou "a-101" acha só no Bloco A
+const semAcento=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 function bateBusca(x,q){
   if(!q) return true; if(x.unidade.toLowerCase().includes(q)) return true;
+  // nome do cliente (sem acento; 3 letras ou mais)
+  if(q.length>=3&&/[a-zà-ú]{3}/i.test(q)&&x.id_cliente){ const c=clienteById(x.id_cliente); if(c&&semAcento(c.nome).includes(semAcento(q))) return true; }
   const m=/^([a-z])\s*-?\s*(\d+)$/i.exec(q); if(!m) return false;
   const bloco=nivel1Nome(x).toLowerCase(); return (bloco.endsWith(" "+m[1].toLowerCase())||bloco===m[1].toLowerCase())&&x.unidade.toLowerCase().includes(m[2]);
 }
@@ -226,7 +229,7 @@ function telaUnidades(){
       ${celulasOuHall(x,C)}</tr>`).join("")}
   </tbody></table></div>`;
   }
-  return topbar("Unidades",syncInfo()+buscaBox("busca",S.busca,OBRA().config.tipo==="casa"?"Pesquisar casa":"Pesquisar (ex.: 101 ou A101)")+menu+filtroBtn(nFil))+`<main class="screen unid${hier?" hier":""}">${lote}${body}</main>`+drawerUnidades()+(S.colsCfg?popupColsExtras():"");
+  return topbar("Unidades",syncInfo()+buscaBox("busca",S.busca,OBRA().config.tipo==="casa"?"Pesquisar casa ou cliente":"Pesquisar unidade ou cliente (ex.: A101)")+menu+filtroBtn(nFil))+`<main class="screen unid${hier?" hier":""}">${lote}${body}</main>`+drawerUnidades()+(S.colsCfg?popupColsExtras():"");
 }
 /* ----- visão hierarquia: bloco > pavimento > tabela com a unidade e as colunas ----- */
 const HIER_FASES=[["f1","Produção",x=>(ETAPA[x.sub_etapa]||{}).f===1],["f2","Vistorias",x=>(ETAPA[x.sub_etapa]||{}).f===2],["f3","Entrega",x=>(ETAPA[x.sub_etapa]||{}).f===3&&x.sub_etapa!==11],["ok","Concluídas",x=>x.sub_etapa===11]];

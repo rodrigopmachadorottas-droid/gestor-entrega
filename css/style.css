@@ -1388,8 +1388,8 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .mgrid .d .ev.st-aus::before{background:#8E7CC3}
 /* v2.1.33: Visão Entrega Cliente revisada */
 .ec-titulo{font-size:1.35rem;margin:2px 0 12px}
-.ec-kpi.aus{border-left-color:#8E7CC3}.ec-kpi.eng{border-left-color:var(--primary)}
-.ec-a4 .a4-k.aus{border-left-color:#8E7CC3}.ec-a4 .a4-k.eng{border-left-color:#FF9114}
+.ec-kpi.aus{border-left-color:#8E7CC3}.ec-kpi.eng{border-left-color:#8E7CC3}.ec-kpi.tmp{border-left-color:var(--primary)}
+.ec-a4 .a4-k.aus{border-left-color:#8E7CC3}.ec-a4 .a4-k.eng{border-left-color:#8E7CC3}.ec-a4 .a4-k.tmp{border-left-color:#FF9114}
 .ec-nota{margin:-4px 0 8px}
 .ec-tab tfoot td{font-weight:700}
 .ec-pill{color:var(--fg)}
@@ -1498,3 +1498,10 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 /* popup da unidade: cliente embaixo do nome da unidade */
 .und-cli{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:.95rem}
 .und-cli svg{width:16px;height:16px;color:var(--fg-2);flex:none}
+
+/* agenda: vistoria em andamento (azul) */
+.mgrid .d .ev.st-and::before,.mgrid .d .dots i.st-and,.vdot.st-and{background:var(--info)}
+.vcard .tag.st-and{background:var(--info-s)}
+.anx-bts{display:flex;gap:8px;flex-wrap:wrap}
+.ec-un{font-size:.45em;font-weight:600;color:var(--fg-2);margin-left:2px}
+.ec-a4 .ec-un{color:#666}

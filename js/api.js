@@ -254,6 +254,20 @@ API._commit = async function(){
   }
 };
 
+/* relógio do aparelho: se a data/hora do aparelho estiver errada, as ações feitas sem internet
+   iriam com a hora errada. Cada ação enviada com internet mede a diferença para o servidor,
+   e a hora das próximas ações é corrigida por ela. */
+const RELOGIO = { off:0, avisou:false };
+try{ RELOGIO.off = +localStorage.getItem("ge-relogio") || 0; }catch(_){}
+const agoraSrv = () => new Date(Date.now() + RELOGIO.off);
+function relogioAjustar(off){
+  if(!isFinite(off)) return;
+  RELOGIO.off = Math.abs(off) < 60000 ? 0 : Math.round(off);   // menos de 1 minuto: ignora (atraso da internet)
+  try{ localStorage.setItem("ge-relogio", String(RELOGIO.off)); }catch(_){}
+  if(Math.abs(RELOGIO.off) > 2 * 3600000 && !RELOGIO.avisou){ RELOGIO.avisou = true;
+    const h = Math.round(Math.abs(RELOGIO.off) / 60000), txt = h >= 1440 ? `${Math.round(h / 1440)} dia(s)` : h >= 60 ? `${Math.round(h / 60)} hora(s)` : `${h} minutos`;
+    toast("Aviso", "A data/hora deste aparelho está errada", `Está ${RELOGIO.off > 0 ? "atrasada" : "adiantada"} cerca de ${txt}. O app corrige a hora das ações, mas ajuste a data e hora nas configurações do aparelho.`); }
+}
 API.enviarAcao = async function(a){
   const t = a.tarefa, reg = a.reg;
   let anexos = null;
@@ -271,6 +285,7 @@ API.enviarAcao = async function(a){
       anexos.push({ nome: x.nome, tamanho: x.tam, path });
     }
   }
+  const t0 = Date.now();
   const { data, error } = await sb.rpc("registrar_acao", {
     p_tipo: a.tipo, p_id: reg.id, p_acao: a.acao, p_coluna: a.col || "",
     p_antes: a.antes, p_depois: a.depois,
@@ -279,6 +294,7 @@ API.enviarAcao = async function(a){
   });
   if(error) throw error;
   const srv = normTarefa(data.tarefa);
+  if(!a.dataReal) relogioAjustar(Date.parse(srv.data) - (t0 + Date.now()) / 2);   // hora do servidor x hora do aparelho
   Object.keys(t).forEach(k => delete t[k]);           // troca a tarefa local pela oficial (id, autor e hora do servidor)
   Object.assign(t, srv);
   if(srv.assinatura) t.tem_assinatura = true;

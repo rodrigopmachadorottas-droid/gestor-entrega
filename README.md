@@ -53,6 +53,7 @@ O passo a passo completo para colocar no ar está no documento
 | `supabase/23_atualizacao_2.1.40.sql` | vistoria em duas etapas (só o responsável escolhido ou o RC registram) e hora real das ações feitas sem internet — rodar 1x depois da 22 |
 | `supabase/24_atualizacao_2.1.45.sql` | admin troca o resultado da última vistoria (Aprovar ↔ Reprovar) sem perder checklist e assinatura — rodar 1x depois da 23 |
 | `supabase/25_atualizacao_2.1.48.sql` | Entregar chaves passa para Obra/Qualidade e Cliente ausente só 1h30 depois do horário — rodar 1x depois da 24 |
+| `supabase/26_atualizacao_2.1.52.sql` | ação feita sem internet nunca fica antes da última movimentação (relógio do aparelho errado) — rodar 1x depois da 25 |
 | `supabase/11_atualizacao_2.1.14.sql` | campos configuráveis também nas áreas comuns — rodar 1x depois da 10 |
 | `supabase/10_atualizacao_2.1.10.sql` | líder do RC grava a análise financeira — rodar 1x depois da 09 |
 | `supabase/09_atualizacao_2.1.8.sql` | apelidos por pessoa e motivo Inadimplente — rodar 1x depois da 08 |
@@ -86,4 +87,4 @@ Os arquivos `02_dados_*.sql` e os CSV têm dados pessoais de clientes: **não su
 
 ## Publicar uma nova versão
 
-Altere os arquivos, troque `?v=2.1.51` no `index.html` pela nova versão (força o navegador a baixar de novo) e faça commit/push: a Vercel publica sozinha.
+Altere os arquivos, troque `?v=2.1.53` no `index.html` pela nova versão (força o navegador a baixar de novo) e faça commit/push: a Vercel publica sozinha.

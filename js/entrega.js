@@ -21,7 +21,7 @@ const EC_COR = Object.fromEntries(EC_ST.map(s => [s.k, s.cor])), EC_TINT = Objec
 const EC_FEITAS = ["Aprovado", "Reprovado", "Em andamento"];   // o cliente veio
 const podeVerEntregaCli = u => can(u, "admin", "lider", "visualizador");
 
-function ecPeriodo(){ const I = S.ind; if(I.ecIni == null){ const h = isoData(new Date()); I.ecIni = h; I.ecFim = h; } return [I.ecIni || "", I.ecFim || ""]; }
+function ecPeriodo(){ const I = S.ind; if(I.ecIni == null){ I.ecIni = ""; I.ecFim = ""; } return [I.ecIni || "", I.ecFim || ""]; }   // padrão: todo o período
 // pergunta do engenheiro (no Iniciar ou na conclusão): true / false / null
 function ecEngenheiro(...ts){
   for(const t of ts){ const c = t && (t.campos || []).find(x => /engenheiro|respons[aá]vel t[eé]cnico/i.test(x.r)); if(!c) continue;
@@ -112,15 +112,21 @@ function ecTabQuem(D){
     ${D.quem.map(q => `<tr><td>${esc(q.nome)}${q.reg ? ` <span class="muted small" title="Registradas no app pelo RC">· ${q.reg} reg. pelo RC</span>` : ""}</td>${EC_FEITAS.map(k => `<td class="n">${q.c[k] || ""}</td>`).join("")}<td class="n"><b>${q.L.length}</b></td><td class="n">${ecTaxa(q.c)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td>Total</td>${EC_FEITAS.map(k => `<td class="n">${D.cF[k]}</td>`).join("")}<td class="n">${D.F.length}</td><td class="n">${ecTaxa(D.cF)}</td></tr></tfoot></table>`;
 }
+// tempo de vistoria: do Iniciar vistoria até aprovar/reprovar, em minutos (só as que foram iniciadas no app)
+function ecTempos(D){
+  const L = D.V.filter(v => v.tIni && v.tRes).map(v => Math.round((new Date(v.tRes.data) - new Date(v.tIni.data)) / 60000)).filter(m => m >= 0);
+  return L.length ? { n:L.length, med:Math.round(L.reduce((a, b) => a + b, 0) / L.length), min:Math.min(...L), max:Math.max(...L) } : { n:0 };
+}
 function ecCards(D, pdf){
-  const c = D.c, ag = D.V.length, eng = D.F.filter(v => v.eng).length, feitas = c.Aprovado + c.Reprovado;
+  const c = D.c, ag = D.V.length, feitas = c.Aprovado + c.Reprovado, T = ecTempos(D), eng = D.F.filter(v => v.eng).length;
   const k = (cls, rot, n, sub) => `<div class="${pdf ? "a4-k" : "ec-kpi"} ${cls}"><span>${rot}</span><b class="tnum">${n}</b><small>${sub}</small></div>`;
-  return `<div class="${pdf ? "a4-ks" : "ec-kpis"}">${k("", "Vistorias agendadas", ag, `${feitas + c["Em andamento"]} compareceram · ${c.Ausente} ausente${c.Ausente === 1 ? "" : "s"}`)}
+  const aus = `${c.Ausente} ausente${c.Ausente === 1 ? "" : "s"}`;
+  return `<div class="${pdf ? "a4-ks" : "ec-kpis"}">${k("", "Vistorias agendadas", ag, `${feitas + c["Em andamento"]} compareceram · ${aus}`)}
     ${k("ok", "Aprovadas", c.Aprovado, `${ecPct(c.Aprovado, feitas)} das ${feitas} vistorias feitas`)}
     ${k("bad", "Reprovadas", c.Reprovado, `${ecPct(c.Reprovado, feitas)} das ${feitas} vistorias feitas`)}
-    ${k("pend", "Pendentes", c.Pendente + c["Em andamento"], c["Em andamento"] ? `${c["Em andamento"]} em andamento · ${c.Pendente} sem resultado` : "sem resultado ainda")}
-    ${k("aus", "Clientes ausentes", c.Ausente, `${ecPct(c.Ausente, ag)} das agendadas`)}
-    ${k("eng", "Com engenheiro", eng, `${ecPct(eng, D.F.length)} das vistorias feitas`)}</div>`;
+    ${k("pend", "Pendentes", c.Pendente + c["Em andamento"], `${c["Em andamento"] ? `${c["Em andamento"]} em andamento · ` : "sem resultado · "}${aus} (${ecPct(c.Ausente, ag)})`)}
+    ${k("eng", "Com engenheiro", eng, `${ecPct(eng, D.F.length)} das vistorias feitas`)}
+    ${k("tmp", "Tempo médio de vistoria", T.n ? `${T.med}<small class="ec-un"> min</small>` : "-", T.n ? `menor ${T.min} min · maior ${T.max} min` : "sem vistoria iniciada e concluída no app")}</div>`;
 }
 // mapa das unidades: situação da última vistoria agendada no período (cinza = sem vistoria no período)
 function ecMapa(D, pdf){
