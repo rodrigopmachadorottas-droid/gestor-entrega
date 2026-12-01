@@ -41,7 +41,7 @@ const IC={
   upload:sv('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>'),
   money:sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')
 };
-const VERSAO="v2.1.53";
+const VERSAO="v2.1.54";
 const MOV_IC={ok:["var(--ok)",IC.check],bad:["var(--bad)",IC.x],info:["var(--info)",IC.arrow],primary:["var(--primary)",IC.arrow],neutral:["var(--fg-3)",IC.undo]};
 
 /* ================= ESTADO DE TELA ================= */
@@ -309,7 +309,7 @@ function agendaTab(){
   let slots="";
   if(A.dia){ const ex=excecaoNaData(S.obraId,isoData(A.dia)); const hs=horariosNaData(S.obraId,A.dia);
     slots=hs.length?hs.map(h=>{const oc=ocupacao(S.obraId,fmtData(A.dia)+" "+h.Horas,x.id), cheio=oc>=h.Pessoas, cedo=!admin&&!antecedenciaOk(fmtData(A.dia)+" "+h.Horas);
-      return `<button class="${A.hora===h.Horas?"sel":""}" data-act="aghora" data-h="${h.Horas}" ${cheio||cedo?"disabled":""} title="${cedo?"Precisa de 24 horas de antecedência":""}" aria-label="${h.Horas}, ${oc} de ${h.Pessoas} vagas ocupadas">${h.Horas} - ${oc}/${h.Pessoas}</button>`;}).join("")
+      return `<button class="${A.hora===h.Horas?"sel":""}" data-act="aghora" data-h="${h.Horas}" ${cheio||cedo?"disabled":""} title="${cedo?`Precisa de ${antecTxt(antecHoras())} de antecedência`:""}" aria-label="${h.Horas}, ${oc} de ${h.Pessoas} vagas ocupadas">${h.Horas} - ${oc}/${h.Pessoas}</button>`;}).join("")
       :`<span class="small muted">${ex&&ex.fechado?`Sem vistorias neste dia${ex.motivo?` (${esc(ex.motivo)})`:""}.`:"A obra não tem horários neste dia. Configure em Horários."}</span>`; }
   else slots=`<span class="small muted">Escolha um dia no calendário.</span>`;
   const fst=finStatus(x), finCls=fst==="Liberado"?"ok":fst==="Bloqueado"?"bad":"warn";
@@ -324,12 +324,15 @@ function agendaTab(){
         <div class="cal-head"><button class="iconbtn" data-act="agmes" data-d="-1" aria-label="Mês anterior">${IC.chevL}</button><b>${esc(mesNome(m))}</b><button class="iconbtn" data-act="agmes" data-d="1" aria-label="Próximo mês">${IC.chevR}</button></div>
         <div class="cal-grid"><span class="wd">dom</span><span class="wd">seg</span><span class="wd">ter</span><span class="wd">qua</span><span class="wd">qui</span><span class="wd">sex</span><span class="wd">sáb</span>
         ${dias.map(d=>{const fora=d.getMonth()!==m.getMonth(), passado=d<hoje&&!admin, sel=A.dia&&sameDay(d,A.dia);
-          return fora?"<span></span>":`<button class="${sel?"sel":""} ${sameDay(d,hoje)?"today":""}" data-act="agdia" data-t="${d.getTime()}" ${passado||d.getDay()===0||(!admin&&new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()<=Date.now()+864e5)?"disabled":""}>${d.getDate()}</button>`;}).join("")}</div></div>
-      <div class="slots"><b class="muted">Horários disponíveis</b>${slots}${admin?"":`<span class="small muted">O agendamento precisa de pelo menos 24 horas de antecedência.</span>`}</div>
+          return fora?"<span></span>":`<button class="${sel?"sel":""} ${sameDay(d,hoje)?"today":""}" data-act="agdia" data-t="${d.getTime()}" ${passado||d.getDay()===0||(!admin&&new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()<=Date.now()+antecHoras()*36e5)?"disabled":""}>${d.getDate()}</button>`;}).join("")}</div></div>
+      <div class="slots"><b class="muted">Horários disponíveis</b>${slots}${admin||!antecHoras()?"":`<span class="small muted">O agendamento precisa de pelo menos ${antecTxt(antecHoras())} de antecedência.</span>`}</div>
       <div class="ag-campos" style="grid-column:1/-1">${camposHTML(A.def,A.f,"und")}<div class="row"><span class="spacer"></span><button class="btn primary" data-act="agsalvar">Salvar</button></div></div>
     </div></div>`;
 }
-const antecedenciaOk=str=>{ const d=parseAg(str); return !!d&&d.getTime()>=Date.now()+864e5; };
+// antecedência mínima para agendar (horas): configurável por obra em Horários (0 a 48, padrão 24)
+const antecHoras=obraId=>{ const o=obraById(obraId||S.obraId), v=o&&o.config?o.config.antecedencia:null; return v==null||v===""||isNaN(+v)?24:Math.max(0,Math.min(48,Math.round(+v))); };
+const antecTxt=h=>h===1?"1 hora":`${h} horas`;
+const antecedenciaOk=str=>{ const d=parseAg(str); return !!d&&d.getTime()>=Date.now()+antecHoras()*36e5; };
 const mesNome=d=>{const s=d.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}).replace(" de "," "); return s.charAt(0).toUpperCase()+s.slice(1);};
 
 /* ----- colunas das Informações Extras: escolher quais aparecem e a ordem (admin e líder; fica salvo no perfil) ----- */

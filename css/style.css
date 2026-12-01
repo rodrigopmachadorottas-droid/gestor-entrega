@@ -1505,3 +1505,5 @@ table.grid td.c-st.na-cel{background:var(--neutral-s);font-weight:600;opacity:.8
 .anx-bts{display:flex;gap:8px;flex-wrap:wrap}
 .ec-un{font-size:.45em;font-weight:600;color:var(--fg-2);margin-left:2px}
 .ec-a4 .ec-un{color:#666}
+.hor-antec{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;justify-content:space-between}
+.hor-antec label{display:flex;flex-direction:column;gap:2px}

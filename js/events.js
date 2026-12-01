@@ -85,7 +85,7 @@ document.addEventListener("click",e=>{
       const A=S.ag; if(!A.dia||!A.hora){ toast("Erro","Selecione uma data e um horário"); return; }
       const x=DB.unidades.find(u=>u.id===A.id), str=fmtData(A.dia)+" "+A.hora, h=horariosDia(S.obraId,DIA_KEY[A.dia.getDay()]).find(z=>z.Horas===A.hora);
       if(h&&ocupacao(S.obraId,str,x.id)>=h.Pessoas){ toast("Erro","Esse horário já está lotado","Escolha outro horário."); return; }
-      if(!can(ME(),"admin")&&!antecedenciaOk(str)){ toast("Erro","Precisa de 24 horas de antecedência","Escolha um horário a partir de amanhã neste mesmo horário."); return; }
+      if(!can(ME(),"admin")&&!antecedenciaOk(str)){ toast("Erro",`Precisa de ${antecTxt(antecHoras())} de antecedência`,`Escolha um horário a partir de ${fmtDTL(new Date(Date.now()+antecHoras()*36e5))}.`); return; }
       const erro=validarCampos(A.def,A.f,"agendar"); if(erro){ toast("Erro",erro); return; }
       executarAcao(x,"agendar","agendamento",{autor:S.user,...coletarCampos(A.def,A.f),agendamento:str}); saveDB();
       S.ag=null; toast("Sucesso","Vistoria agendada",`${x.unidade} · ${str}`);
